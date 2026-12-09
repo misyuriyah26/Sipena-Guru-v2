@@ -16,6 +16,7 @@ import {
   Link2,
   Play,
   Plus,
+  Printer,
   QrCode,
   RefreshCw,
   Save,
@@ -39,6 +40,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db, ensureFirestoreConnection, timestampToIso } from '../lib/firebase';
+import { PrintPreviewModal } from '../components/ai/PrintPreviewModal';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -58,6 +60,7 @@ import { learningGameService } from '../services/learningGameService';
 import { subjectService } from '../services/subjectService';
 import type {
   AtpItem,
+  DocumentBlock,
   FaseType,
   GlossaryEntry,
   LearningGame,
@@ -425,6 +428,7 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
   const [analyticsSearch, setAnalyticsSearch] = useState('');
   const [kkmThreshold, setKkmThreshold] = useState(75);
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
+  const [analyticsPrintOpen, setAnalyticsPrintOpen] = useState(false);
 
   // Generator form state (linked by ID)
   const [genJudul, setGenJudul] = useState('');
@@ -1493,6 +1497,182 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
     });
   };
 
+  const selectedAnalyticsGame = useMemo(
+    () => (analyticsGameFilter ? gameLookupById.get(analyticsGameFilter) || null : null),
+    [analyticsGameFilter, gameLookupById]
+  );
+
+  const analyticsPrintTitle = selectedAnalyticsGame
+    ? `Laporan Hasil Permainan — ${selectedAnalyticsGame.judul}`
+    : 'Laporan Hasil Permainan & Analisis Belajar Siswa';
+
+  const analyticsPrintSubtitle = selectedAnalyticsGame
+    ? `Kode Game: ${selectedAnalyticsGame.game_code} · ${resolveGameRelations(selectedAnalyticsGame).subjectLabel} · ${resolveGameRelations(selectedAnalyticsGame).classLabel} · KKM ${kkmThreshold}`
+    : `Learning Game Center SIPENA MI · ${games.length} Game Tersimpan · ${filteredSessions.length} Sesi Peserta · KKM ${kkmThreshold}`;
+
+  const analyticsPrintBlocks = useMemo<DocumentBlock[]>(() => {
+    const blocks: DocumentBlock[] = [];
+
+    // A. Ringkasan Rekapitulasi
+    blocks.push({
+      id: 'lgc-summary-heading',
+      type: 'heading',
+      text: 'A. Ringkasan Hasil Belajar Permainan Interaktif',
+    });
+    blocks.push({
+      id: 'lgc-summary-table',
+      type: 'table',
+      headers: ['Indikator Rekapitulasi', 'Nilai / Keterangan'],
+      rows: [
+        [
+          'Cakupan Laporan',
+          selectedAnalyticsGame
+            ? `${selectedAnalyticsGame.judul} (${selectedAnalyticsGame.game_code})`
+            : `Semua Game (${games.length} game, ${activeGames} berstatus Publik)`,
+        ],
+        ['Total Peserta Tercatat', `${filteredSessions.length} peserta`],
+        [
+          'Nilai Rata-Rata',
+          filteredSessions.length > 0 ? String(filteredAvgScore) : 'Belum ada data',
+        ],
+        ['KKM Ketuntasan', String(kkmThreshold)],
+        [
+          'Ketuntasan Belajar',
+          filteredSessions.length > 0
+            ? `${filteredPassRate}% (${filteredPassCount} dari ${filteredSessions.length} peserta tuntas)`
+            : 'Belum ada data',
+        ],
+        [
+          'Skor Tertinggi / Terendah',
+          filteredSessions.length > 0
+            ? `${filteredHighLow.max} / ${filteredHighLow.min}`
+            : '—',
+        ],
+      ],
+    });
+
+    // B. Daftar Nilai Peserta Didik
+    blocks.push({
+      id: 'lgc-students-heading',
+      type: 'heading',
+      text: `B. Daftar Nilai Peserta Didik (${filteredSessions.length} Peserta)`,
+    });
+
+    if (filteredSessions.length > 0) {
+      blocks.push({
+        id: 'lgc-students-table',
+        type: 'table',
+        headers: [
+          'No',
+          'Nama Siswa',
+          'Kelas',
+          'Game (Kode)',
+          'Benar/Salah',
+          'Skor',
+          'Status',
+          'Waktu Selesai',
+        ],
+        rows: filteredSessions.map((s, idx) => {
+          const matchedGame = resolveSessionGame(s);
+          const isPass = Number(s.skor || 0) >= kkmThreshold;
+          return [
+            String(idx + 1),
+            s.nama_siswa,
+            s.kelas,
+            `${matchedGame?.judul || s.game_code} (${s.game_code})`,
+            `${s.jumlah_benar} / ${s.jumlah_salah}`,
+            String(s.skor),
+            isPass ? 'Tuntas' : 'Belum Tuntas',
+            formatDateTimeId(s.waktu_selesai || s.createdAt),
+          ];
+        }),
+      });
+    } else {
+      blocks.push({
+        id: 'lgc-students-empty',
+        type: 'paragraph',
+        text: 'Belum ada sesi permainan siswa yang tercatat pada filter ini.',
+      });
+    }
+
+    // C. Ringkasan Per Game
+    const gamesToSummarize = selectedAnalyticsGame ? [selectedAnalyticsGame] : games;
+    if (gamesToSummarize.length > 0) {
+      blocks.push({
+        id: 'lgc-games-heading',
+        type: 'heading',
+        text: 'C. Ringkasan Per Game Pembelajaran',
+      });
+      blocks.push({
+        id: 'lgc-games-table',
+        type: 'table',
+        headers: ['No', 'Judul Game', 'Kode', 'Mapel & Kelas', 'Peserta', 'Rata-Rata', 'Ketuntasan', 'Status'],
+        rows: gamesToSummarize.map((g, idx) => {
+          const rel = resolveGameRelations(g);
+          const gSessions = sessionsByGameId.get(g.id) || [];
+          const count = gSessions.length;
+          const gAvg =
+            count > 0
+              ? (gSessions.reduce((acc, s) => acc + Number(s.skor || 0), 0) / count).toFixed(1)
+              : '—';
+          const gPass =
+            count > 0
+              ? `${Math.round(
+                  (gSessions.filter((s) => Number(s.skor || 0) >= kkmThreshold).length / count) * 100
+                )}%`
+              : '—';
+          return [
+            String(idx + 1),
+            g.judul,
+            g.game_code,
+            `${rel.subjectLabel} · ${rel.classLabel}`,
+            `${count}x`,
+            gAvg,
+            gPass,
+            g.status_publikasi,
+          ];
+        }),
+      });
+    }
+
+    // D. Analisis Soal Paling Banyak Dijawab Salah
+    if (questionErrorAnalysis.length > 0) {
+      blocks.push({
+        id: 'lgc-question-analysis-heading',
+        type: 'heading',
+        text: 'D. Analisis Soal Paling Banyak Dijawab Salah',
+      });
+      blocks.push({
+        id: 'lgc-question-analysis-table',
+        type: 'table',
+        headers: ['Peringkat', 'Game & No Soal', 'Pertanyaan', 'Jumlah Salah', 'Persentase Salah'],
+        rows: questionErrorAnalysis.slice(0, 15).map((item, idx) => [
+          String(idx + 1),
+          `${item.gameTitle} (Soal #${item.questionNumber})`,
+          item.pertanyaan,
+          `${item.wrongCount} / ${item.totalAttempts}`,
+          `${item.wrongPercent}%`,
+        ]),
+      });
+    }
+
+    return blocks;
+  }, [
+    selectedAnalyticsGame,
+    games,
+    activeGames,
+    filteredSessions,
+    filteredAvgScore,
+    kkmThreshold,
+    filteredPassRate,
+    filteredPassCount,
+    filteredHighLow,
+    resolveSessionGame,
+    resolveGameRelations,
+    sessionsByGameId,
+    questionErrorAnalysis,
+  ]);
+
   if (loading) {
     return <LoadingState label="Memuat data kelas, mapel, TP/ATP, modul, dan game dari Firestore..." />;
   }
@@ -2396,6 +2576,14 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
               </Button>
               <Button
                 size="sm"
+                variant="outline"
+                onClick={() => setAnalyticsPrintOpen(true)}
+                icon={<Printer className="w-3.5 h-3.5" />}
+              >
+                Cetak Laporan
+              </Button>
+              <Button
+                size="sm"
                 onClick={handleExportAnalyticsExcel}
                 disabled={filteredSessions.length === 0}
                 icon={<Download className="w-3.5 h-3.5" />}
@@ -3154,6 +3342,15 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
           </div>
         )}
       </Modal>
+
+      {/* Official Print / PDF / Word Preview Modal for Hasil & Analisis Siswa */}
+      <PrintPreviewModal
+        open={analyticsPrintOpen}
+        onClose={() => setAnalyticsPrintOpen(false)}
+        title={analyticsPrintTitle}
+        subtitle={analyticsPrintSubtitle}
+        blocks={analyticsPrintBlocks}
+      />
 
       {/* Confirm Delete Dialog */}
       <ConfirmDialog
