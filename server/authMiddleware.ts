@@ -52,7 +52,20 @@ export async function requireFirebaseAuth(
     req.userEmail = decoded.email ?? null;
     next();
   } catch (err) {
+    const statusCode =
+      typeof err === 'object' && err !== null && 'statusCode' in err
+        ? Number((err as { statusCode?: number }).statusCode)
+        : 401;
     console.error('Auth verification failed:', err instanceof Error ? err.message : err);
+    if (statusCode === 503 || statusCode === 500) {
+      res.status(statusCode).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Layanan verifikasi sesi sedang bermasalah. Silakan coba beberapa saat lagi.',
+      });
+      return;
+    }
     res.status(401).json({
       error: 'Sesi login Anda tidak valid atau sudah kedaluwarsa. Silakan muat ulang atau login kembali.',
     });

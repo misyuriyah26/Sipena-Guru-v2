@@ -161,19 +161,28 @@ export function SettingsPage() {
     setTestingKey(true);
     setConnectionResult(null);
     try {
-      const token = await user?.getIdToken();
-      const res = await fetch('/api/ai/test-key', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          mode: geminiKeyMode,
-          apiKey: geminiKeyMode === 'custom' ? cleanKey : undefined,
-          modelName: aiModelDefault.trim() || undefined,
-        }),
+      const requestBody = JSON.stringify({
+        mode: geminiKeyMode,
+        apiKey: geminiKeyMode === 'custom' ? cleanKey : undefined,
+        modelName: aiModelDefault.trim() || undefined,
       });
+
+      const sendTest = async (forceRefresh: boolean) => {
+        const token = await user?.getIdToken(forceRefresh);
+        return fetch('/api/ai/test-key', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: requestBody,
+        });
+      };
+
+      let res = await sendTest(false);
+      if (res.status === 401 && user) {
+        res = await sendTest(true);
+      }
       const rawText = await res.text();
       let data: {
         error?: string;

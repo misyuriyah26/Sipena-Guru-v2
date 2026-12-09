@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
+import firebaseAppletConfig from '../../firebase-applet-config.json' with { type: 'json' };
 
 export interface DecodedFirebaseToken {
   uid: string;
@@ -26,15 +28,29 @@ function resolveFirebaseProjectId(): string {
     process.env.VITE_FIREBASE_PROJECT_ID?.trim();
   if (envProjectId) return envProjectId;
 
-  try {
-    const configUrl = new URL('../../firebase-applet-config.json', import.meta.url);
-    const parsed = JSON.parse(fs.readFileSync(configUrl, 'utf8')) as { projectId?: string };
-    if (parsed.projectId) return parsed.projectId;
-  } catch {
-    // Fallback when config JSON is not traced in serverless deployment
+  if (
+    firebaseAppletConfig &&
+    typeof firebaseAppletConfig.projectId === 'string' &&
+    firebaseAppletConfig.projectId.trim()
+  ) {
+    return firebaseAppletConfig.projectId.trim();
   }
 
-  return 'gen-lang-client-0666680047';
+  for (const candidate of [
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+    new URL('../../firebase-applet-config.json', import.meta.url),
+  ]) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8')) as { projectId?: string };
+      if (parsed.projectId?.trim()) return parsed.projectId.trim();
+    } catch {
+      // Try next location
+    }
+  }
+
+  throw Object.assign(new Error('Konfigurasi projectId Firebase tidak ditemukan di server.'), {
+    statusCode: 500,
+  });
 }
 
 function parseMaxAgeSeconds(cacheControl: string | null): number {
@@ -50,12 +66,27 @@ async function getFirebasePublicCerts(forceRefresh = false): Promise<Record<stri
     return cachedCerts;
   }
 
-  const res = await fetch(FIREBASE_CERTS_URL);
+  let res: globalThis.Response;
+  try {
+    res = await fetch(FIREBASE_CERTS_URL);
+  } catch (err) {
+    if (Object.keys(cachedCerts).length > 0) {
+      return cachedCerts;
+    }
+    throw Object.assign(
+      new Error('Gagal menghubungi server autentikasi Google untuk verifikasi sesi.'),
+      { statusCode: 503, cause: err }
+    );
+  }
+
   if (!res.ok) {
     if (Object.keys(cachedCerts).length > 0) {
       return cachedCerts;
     }
-    throw new Error(`Gagal mengambil sertifikat publik Firebase (HTTP ${res.status}).`);
+    throw Object.assign(
+      new Error(`Gagal mengambil sertifikat publik Firebase (HTTP ${res.status}).`),
+      { statusCode: 503 }
+    );
   }
 
   const json = (await res.json()) as Record<string, string>;
@@ -114,7 +145,7 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<DecodedFir
   const iss = typeof payload.iss === 'string' ? payload.iss : '';
   const sub = typeof payload.sub === 'string' ? payload.sub : '';
 
-  if (exp <= nowSec) {
+  if (exp + 60 <= nowSec) {
     throw new Error('Token Firebase sudah kedaluwarsa.');
   }
   if (iat > nowSec + skewSec) {

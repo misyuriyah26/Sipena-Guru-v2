@@ -8,12 +8,12 @@ export function isUsingFirestoreFallback(): boolean {
   return useFirestoreFallback;
 }
 
-export async function getAuthToken(): Promise<string> {
+export async function getAuthToken(forceRefresh = false): Promise<string> {
   const user = auth.currentUser;
   if (!user) {
     throw new Error('Anda belum masuk. Silakan login terlebih dahulu.');
   }
-  return user.getIdToken();
+  return user.getIdToken(forceRefresh);
 }
 
 export async function apiRequest<T>(
@@ -30,23 +30,32 @@ export async function apiRequest<T>(
     return handleFirestoreDbRequest<T>(path, method, options.body);
   }
 
-  const token = await getAuthToken();
   const isAiPath = path.startsWith('/api/ai/') || path.startsWith('/api/documents/');
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${token}`,
-    ...(isAiPath ? getGeminiRequestHeaders(auth.currentUser?.uid) : {}),
-  };
   let bodyStr: string | undefined;
   if (options.body !== undefined) {
-    headers['Content-Type'] = 'application/json';
     bodyStr = JSON.stringify(options.body);
   }
 
-  const res = await fetch(path, {
-    method,
-    headers,
-    body: bodyStr,
-  });
+  const sendWithToken = async (forceRefresh: boolean) => {
+    const token = await getAuthToken(forceRefresh);
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+      ...(isAiPath ? getGeminiRequestHeaders(auth.currentUser?.uid) : {}),
+    };
+    if (bodyStr !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+    return fetch(path, {
+      method,
+      headers,
+      body: bodyStr,
+    });
+  };
+
+  let res = await sendWithToken(false);
+  if (res.status === 401 && auth.currentUser) {
+    res = await sendWithToken(true);
+  }
 
   const contentType = res.headers.get('content-type') || '';
   const isJson = contentType.includes('application/json');
