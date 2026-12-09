@@ -210,27 +210,33 @@ function ProtectedRouter() {
   );
 }
 
+function readPlayCodeFromLocation(): string | null {
+  const hash = window.location.hash;
+  if (hash.startsWith('#/play/')) {
+    return decodeURIComponent(hash.replace('#/play/', '').trim());
+  }
+  const pathMatch = window.location.pathname.match(/^\/play\/([^/?#]+)/i);
+  if (pathMatch && pathMatch[1]) {
+    return decodeURIComponent(pathMatch[1].trim());
+  }
+  const params = new URLSearchParams(window.location.search);
+  const qPlay = params.get('play');
+  return qPlay ? qPlay.trim() : null;
+}
+
 export default function App() {
-  const [playCode, setPlayCode] = useState<string | null>(() => {
-    const hash = window.location.hash;
-    if (hash.startsWith('#/play/')) {
-      return hash.replace('#/play/', '').trim();
-    }
-    const params = new URLSearchParams(window.location.search);
-    return params.get('play');
-  });
+  const [playCode, setPlayCode] = useState<string | null>(readPlayCodeFromLocation);
 
   useEffect(() => {
-    const onHashChange = () => {
-      const hash = window.location.hash;
-      if (hash.startsWith('#/play/')) {
-        setPlayCode(hash.replace('#/play/', '').trim());
-      } else {
-        setPlayCode(null);
-      }
+    const syncPlayCode = () => {
+      setPlayCode(readPlayCodeFromLocation());
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncPlayCode);
+    window.addEventListener('popstate', syncPlayCode);
+    return () => {
+      window.removeEventListener('hashchange', syncPlayCode);
+      window.removeEventListener('popstate', syncPlayCode);
+    };
   }, []);
 
   if (playCode) {
@@ -240,7 +246,7 @@ export default function App() {
           <StudentPlayPage
             gameCode={playCode}
             onBack={() => {
-              window.location.hash = '#/learning-game-center';
+              window.history.replaceState(null, '', '/#/learning-game-center');
               setPlayCode(null);
             }}
           />

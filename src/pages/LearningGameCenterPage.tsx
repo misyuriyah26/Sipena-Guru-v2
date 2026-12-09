@@ -941,8 +941,8 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
     }
   };
 
-  const handleTogglePublish = async (game: LearningGameRecord) => {
-    if (!user) return;
+  const handleTogglePublish = async (game: LearningGameRecord): Promise<LearningGameRecord | null> => {
+    if (!user) return null;
     const nextStatus: LearningGamePublishStatus =
       game.status_publikasi === 'Publik' ? 'Draft' : 'Publik';
     try {
@@ -956,12 +956,14 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
         title: 'Status Publikasi Diperbarui',
         description: `Status "${updated.judul}" diubah menjadi ${updated.status_publikasi}.`,
       });
+      return updated;
     } catch (err) {
       showToast({
         variant: 'error',
         title: 'Gagal Memperbarui Status',
         description: extractErrorMessage(err),
       });
+      return null;
     }
   };
 
@@ -2341,6 +2343,25 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
                 </div>
               )}
             </div>
+
+            {qrGameTarget.status_publikasi !== 'Publik' && (
+              <div className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 p-3 text-left flex items-center justify-between gap-3 text-xs text-red-800 dark:text-red-200">
+                <p className="leading-relaxed">
+                  <strong>Status game masih &quot;{qrGameTarget.status_publikasi}&quot;.</strong> Siswa belum bisa membuka kode ini sebelum status diubah ke <strong>Publik</strong>.
+                </p>
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    const updated = await handleTogglePublish(qrGameTarget);
+                    if (updated) {
+                      setQrGameTarget(updated);
+                    }
+                  }}
+                >
+                  Publikasikan
+                </Button>
+              </div>
+            )}
 
             <div className="space-y-2">
               <p className="text-xs text-slate-500 dark:text-slate-400">
