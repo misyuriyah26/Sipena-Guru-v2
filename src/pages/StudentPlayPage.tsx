@@ -237,6 +237,7 @@ export function StudentPlayPage({ gameCode: initialCode, onBack }: StudentPlayPa
       await addDoc(collection(db, 'learning_game_sessions'), {
         game_id: game.id,
         game_code: game.game_code,
+        teacher_uid: game.userId || '',
         nama_siswa: namaSiswa.trim(),
         kelas: kelasSiswa.trim(),
         jawaban_peserta: selectedAnswers,

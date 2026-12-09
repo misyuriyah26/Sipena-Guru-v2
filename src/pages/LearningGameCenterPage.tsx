@@ -27,8 +27,18 @@ import {
   Zap,
 } from 'lucide-react';
 import QRCode from 'qrcode';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import * as XLSX from 'xlsx';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  where,
+} from 'firebase/firestore';
+import { db, ensureFirestoreConnection, timestampToIso } from '../lib/firebase';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -69,6 +79,116 @@ import { extractErrorMessage, formatClassLabel, formatDateTimeId } from '../util
 import { generateQrDataUrl, triggerBlobDownload, dataUrlToUint8Array } from '../utils/barcodeAttendance';
 
 export type LearningGameRecord = LearningGame;
+
+export interface LearningGameSession {
+  id: string;
+  game_id: string;
+  game_code: string;
+  teacher_uid?: string;
+  nama_siswa: string;
+  kelas: string;
+  jawaban_peserta?: Record<string, number | string>;
+  skor: number;
+  jumlah_benar: number;
+  jumlah_salah: number;
+  waktu_mulai?: string;
+  waktu_selesai?: string;
+  status_penyelesaian?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function mapSessionDoc(docId: string, raw: Record<string, unknown>): LearningGameSession {
+  const createdIso = timestampToIso(raw.createdAt || raw.waktu_selesai);
+  return {
+    id: docId,
+    game_id: String(raw.game_id || ''),
+    game_code: String(raw.game_code || ''),
+    teacher_uid: raw.teacher_uid ? String(raw.teacher_uid) : undefined,
+    nama_siswa: String(raw.nama_siswa || 'Peserta'),
+    kelas: String(raw.kelas || '—'),
+    jawaban_peserta:
+      raw.jawaban_peserta && typeof raw.jawaban_peserta === 'object'
+        ? (raw.jawaban_peserta as Record<string, number | string>)
+        : undefined,
+    skor: Number.isFinite(Number(raw.skor)) ? Number(raw.skor) : 0,
+    jumlah_benar: Number.isFinite(Number(raw.jumlah_benar)) ? Number(raw.jumlah_benar) : 0,
+    jumlah_salah: Number.isFinite(Number(raw.jumlah_salah)) ? Number(raw.jumlah_salah) : 0,
+    waktu_mulai: typeof raw.waktu_mulai === 'string' ? raw.waktu_mulai : undefined,
+    waktu_selesai: typeof raw.waktu_selesai === 'string' ? raw.waktu_selesai : createdIso,
+    status_penyelesaian: String(raw.status_penyelesaian || 'Selesai'),
+    createdAt: createdIso,
+    updatedAt: timestampToIso(raw.updatedAt || raw.createdAt),
+  };
+}
+
+function isStudentAnswerCorrect(
+  q: LearningGameQuestion,
+  studentAns: number | string | undefined
+): boolean {
+  if (studentAns === undefined || studentAns === null || studentAns === '') {
+    return false;
+  }
+  const opts = q.opsi && q.opsi.length > 0 ? q.opsi : ['Benar', 'Salah'];
+  const correctAns = q.jawaban_benar;
+  if (typeof correctAns === 'number') {
+    return Number(studentAns) === correctAns;
+  }
+  const normalizedCorrect = String(correctAns ?? '').trim().toLowerCase();
+  if (!normalizedCorrect) return false;
+  if (typeof studentAns === 'number' || /^\d+$/.test(String(studentAns))) {
+    const idx = Number(studentAns);
+    const selectedText = String(opts[idx] ?? '').trim().toLowerCase();
+    return selectedText === normalizedCorrect || String(idx) === normalizedCorrect;
+  }
+  return String(studentAns).trim().toLowerCase() === normalizedCorrect;
+}
+
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+async function fetchSessionsForTeacherGames(
+  teacherGames: LearningGameRecord[]
+): Promise<LearningGameSession[]> {
+  if (teacherGames.length === 0) return [];
+  await ensureFirestoreConnection();
+  const gameIds = Array.from(new Set(teacherGames.map((g) => g.id).filter(Boolean)));
+  const gameCodes = Array.from(
+    new Set(teacherGames.map((g) => g.game_code?.trim().toUpperCase()).filter(Boolean))
+  );
+  const byId = new Map<string, LearningGameSession>();
+
+  const queries = [
+    ...chunkArray(gameIds, 30).map((chunk) =>
+      getDocs(
+        query(collection(db, 'learning_game_sessions'), where('game_id', 'in', chunk), limit(500))
+      )
+    ),
+    ...chunkArray(gameCodes, 30).map((chunk) =>
+      getDocs(
+        query(collection(db, 'learning_game_sessions'), where('game_code', 'in', chunk), limit(500))
+      )
+    ),
+  ];
+
+  const snapshots = await Promise.allSettled(queries);
+  for (const res of snapshots) {
+    if (res.status === 'fulfilled') {
+      res.value.forEach((snapDoc) => {
+        byId.set(snapDoc.id, mapSessionDoc(snapDoc.id, snapDoc.data() as Record<string, unknown>));
+      });
+    }
+  }
+
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
 
 interface LearningGameCenterPageProps {
   onNavigate?: (route: AppRouteKey) => void;
@@ -300,6 +420,11 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
   const [modules, setModules] = useState<TeachingModule[]>([]);
   const [materials, setMaterials] = useState<TeachingMaterial[]>([]);
   const [games, setGames] = useState<LearningGameRecord[]>([]);
+  const [sessions, setSessions] = useState<LearningGameSession[]>([]);
+  const [analyticsGameFilter, setAnalyticsGameFilter] = useState('');
+  const [analyticsSearch, setAnalyticsSearch] = useState('');
+  const [kkmThreshold, setKkmThreshold] = useState(75);
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
 
   // Generator form state (linked by ID)
   const [genJudul, setGenJudul] = useState('');
@@ -421,6 +546,12 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
         setModules(mods);
         setMaterials(mats);
         setGames(loadedGames);
+        try {
+          const loadedSessions = await fetchSessionsForTeacherGames(loadedGames);
+          setSessions(loadedSessions);
+        } catch (sessionErr) {
+          console.warn('Gagal memuat sesi permainan siswa:', sessionErr);
+        }
         setPartialWarnings(warnings);
 
         // Preserve valid selections or pick first real item from Firestore
@@ -440,7 +571,7 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
             description:
               warnings.length > 0
                 ? 'Sebagian data dimuat ulang dengan peringatan.'
-                : `${cls.length} kelas, ${subjs.length} mapel, ${tps.length} TP, ${atps.length} ATP, ${mods.length} modul, dan ${mats.length} bahan ajar siap digunakan.`,
+                : `${cls.length} kelas, ${subjs.length} mapel, ${tps.length} TP, ${atps.length} ATP, ${mods.length} modul, ${mats.length} bahan ajar, dan ${loadedGames.length} game siap digunakan.`,
           });
         }
       } catch (err) {
@@ -456,6 +587,94 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
   useEffect(() => {
     loadData(false);
   }, [loadData]);
+
+  // Real-time live sync for student game sessions from Firestore
+  const gameIdsKey = useMemo(
+    () => games.map((g) => g.id).filter(Boolean).sort().join(','),
+    [games]
+  );
+  const gameCodesKey = useMemo(
+    () =>
+      Array.from(new Set(games.map((g) => g.game_code?.trim().toUpperCase()).filter(Boolean)))
+        .sort()
+        .join(','),
+    [games]
+  );
+
+  useEffect(() => {
+    if (!user || (!gameIdsKey && !gameCodesKey)) {
+      setSessions([]);
+      return;
+    }
+
+    const ids = gameIdsKey ? gameIdsKey.split(',').filter(Boolean) : [];
+    const codes = gameCodesKey ? gameCodesKey.split(',').filter(Boolean) : [];
+    const bucketMap = new Map<string, LearningGameSession[]>();
+    const unsubscribes: Array<() => void> = [];
+
+    const emitMerged = () => {
+      const merged = new Map<string, LearningGameSession>();
+      bucketMap.forEach((list) => {
+        for (const item of list) {
+          merged.set(item.id, item);
+        }
+      });
+      const sorted = Array.from(merged.values()).sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      setSessions(sorted);
+    };
+
+    chunkArray(ids, 30).forEach((chunk, idx) => {
+      const key = `id_${idx}`;
+      const q = query(
+        collection(db, 'learning_game_sessions'),
+        where('game_id', 'in', chunk),
+        limit(500)
+      );
+      const unsub = onSnapshot(
+        q,
+        (snap) => {
+          bucketMap.set(
+            key,
+            snap.docs.map((d) => mapSessionDoc(d.id, d.data() as Record<string, unknown>))
+          );
+          emitMerged();
+        },
+        (err) => {
+          console.warn('Listener sesi game (game_id) gagal:', err);
+        }
+      );
+      unsubscribes.push(unsub);
+    });
+
+    chunkArray(codes, 30).forEach((chunk, idx) => {
+      const key = `code_${idx}`;
+      const q = query(
+        collection(db, 'learning_game_sessions'),
+        where('game_code', 'in', chunk),
+        limit(500)
+      );
+      const unsub = onSnapshot(
+        q,
+        (snap) => {
+          bucketMap.set(
+            key,
+            snap.docs.map((d) => mapSessionDoc(d.id, d.data() as Record<string, unknown>))
+          );
+          emitMerged();
+        },
+        (err) => {
+          console.warn('Listener sesi game (game_code) gagal:', err);
+        }
+      );
+      unsubscribes.push(unsub);
+    });
+
+    return () => {
+      unsubscribes.forEach((u) => u());
+    };
+  }, [user, gameIdsKey, gameCodesKey]);
 
   const handleManualReload = async () => {
     await Promise.all([refreshWorkspaceData(), loadData(true)]);
@@ -1055,18 +1274,224 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
     });
   }, [games, bankSearch, bankSubjectFilter, bankStatusFilter, resolveGameRelations]);
 
-  // Dashboard metrics
+  // Session aggregation & Dashboard metrics (dihitung langsung dari koleksi learning_game_sessions)
+  const gameLookupById = useMemo(() => {
+    const map = new Map<string, LearningGameRecord>();
+    games.forEach((g) => map.set(g.id, g));
+    return map;
+  }, [games]);
+
+  const gameLookupByCode = useMemo(() => {
+    const map = new Map<string, LearningGameRecord>();
+    games.forEach((g) => {
+      if (g.game_code) {
+        map.set(g.game_code.trim().toUpperCase(), g);
+      }
+    });
+    return map;
+  }, [games]);
+
+  const resolveSessionGame = useCallback(
+    (s: LearningGameSession): LearningGameRecord | undefined => {
+      return (
+        gameLookupById.get(s.game_id) ||
+        gameLookupByCode.get((s.game_code || '').trim().toUpperCase())
+      );
+    },
+    [gameLookupById, gameLookupByCode]
+  );
+
+  const sessionsByGameId = useMemo(() => {
+    const map = new Map<string, LearningGameSession[]>();
+    sessions.forEach((s) => {
+      const matchedGame = resolveSessionGame(s);
+      const key = matchedGame?.id || s.game_id;
+      if (!key) return;
+      const list = map.get(key) || [];
+      list.push(s);
+      map.set(key, list);
+    });
+    return map;
+  }, [sessions, resolveSessionGame]);
+
   const totalGames = games.length;
   const activeGames = games.filter((g) => g.status_publikasi === 'Publik').length;
-  const totalPlays = games.reduce((acc, g) => acc + (g.total_dimainkan || 0), 0);
-  const playedGames = games.filter((g) => (g.total_dimainkan || 0) > 0);
+  const totalPlays = sessions.length;
   const avgScore =
-    playedGames.length > 0
+    sessions.length > 0
       ? (
-          playedGames.reduce((acc, g) => acc + (g.nilai_rata_rata || 0), 0) /
-          playedGames.length
+          sessions.reduce((acc, s) => acc + Number(s.skor || 0), 0) / sessions.length
         ).toFixed(1)
       : '—';
+
+  const filteredSessions = useMemo(() => {
+    const q = analyticsSearch.trim().toLowerCase();
+    return sessions.filter((s) => {
+      const matchedGame = resolveSessionGame(s);
+      const effectiveGameId = matchedGame?.id || s.game_id;
+      if (analyticsGameFilter && effectiveGameId !== analyticsGameFilter) return false;
+      if (!q) return true;
+      return (
+        s.nama_siswa.toLowerCase().includes(q) ||
+        s.kelas.toLowerCase().includes(q) ||
+        s.game_code.toLowerCase().includes(q) ||
+        (matchedGame?.judul || '').toLowerCase().includes(q)
+      );
+    });
+  }, [sessions, analyticsGameFilter, analyticsSearch, resolveSessionGame]);
+
+  const filteredAvgScore = useMemo(() => {
+    if (filteredSessions.length === 0) return 0;
+    const sum = filteredSessions.reduce((acc, s) => acc + Number(s.skor || 0), 0);
+    return Math.round((sum / filteredSessions.length) * 10) / 10;
+  }, [filteredSessions]);
+
+  const filteredPassCount = useMemo(
+    () => filteredSessions.filter((s) => Number(s.skor || 0) >= kkmThreshold).length,
+    [filteredSessions, kkmThreshold]
+  );
+
+  const filteredPassRate = useMemo(() => {
+    if (filteredSessions.length === 0) return 0;
+    return Math.round((filteredPassCount / filteredSessions.length) * 100);
+  }, [filteredPassCount, filteredSessions.length]);
+
+  const filteredHighLow = useMemo(() => {
+    if (filteredSessions.length === 0) return { max: 0, min: 0 };
+    const scores = filteredSessions.map((s) => Number(s.skor || 0));
+    return { max: Math.max(...scores), min: Math.min(...scores) };
+  }, [filteredSessions]);
+
+  const questionErrorAnalysis = useMemo(() => {
+    const statsMap = new Map<
+      string,
+      {
+        gameTitle: string;
+        questionNumber: number;
+        pertanyaan: string;
+        totalAttempts: number;
+        wrongCount: number;
+      }
+    >();
+
+    filteredSessions.forEach((s) => {
+      const matchedGame = resolveSessionGame(s);
+      if (!matchedGame || !Array.isArray(matchedGame.daftar_pertanyaan) || !s.jawaban_peserta) {
+        return;
+      }
+      matchedGame.daftar_pertanyaan.forEach((q, idx) => {
+        const key = `${matchedGame.id}__${idx}`;
+        const studentAns = s.jawaban_peserta?.[String(idx)];
+        const correct = isStudentAnswerCorrect(q, studentAns);
+        const existing = statsMap.get(key) || {
+          gameTitle: matchedGame.judul,
+          questionNumber: idx + 1,
+          pertanyaan: q.pertanyaan,
+          totalAttempts: 0,
+          wrongCount: 0,
+        };
+        existing.totalAttempts += 1;
+        if (!correct) existing.wrongCount += 1;
+        statsMap.set(key, existing);
+      });
+    });
+
+    return Array.from(statsMap.values())
+      .filter((item) => item.totalAttempts > 0)
+      .map((item) => ({
+        ...item,
+        wrongPercent: Math.round((item.wrongCount / item.totalAttempts) * 100),
+      }))
+      .sort((a, b) => b.wrongPercent - a.wrongPercent || b.wrongCount - a.wrongCount);
+  }, [filteredSessions, resolveSessionGame]);
+
+  const handleDeleteSession = async (sessionId: string) => {
+    setDeletingSessionId(sessionId);
+    try {
+      await deleteDoc(doc(db, 'learning_game_sessions', sessionId));
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      showToast({
+        variant: 'success',
+        title: 'Sesi Dihapus',
+        description: 'Data hasil permainan siswa berhasil dihapus dari Firestore.',
+      });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Gagal Menghapus Sesi',
+        description: extractErrorMessage(err),
+      });
+    } finally {
+      setDeletingSessionId(null);
+    }
+  };
+
+  const handleExportAnalyticsExcel = () => {
+    if (filteredSessions.length === 0) {
+      showToast({
+        variant: 'info',
+        title: 'Belum Ada Data',
+        description: 'Belum ada hasil permainan siswa untuk diekspor ke Excel.',
+      });
+      return;
+    }
+
+    const studentRows = filteredSessions.map((s, idx) => {
+      const matchedGame = resolveSessionGame(s);
+      const tuntas = Number(s.skor || 0) >= kkmThreshold ? 'Tuntas' : 'Belum Tuntas';
+      return {
+        No: idx + 1,
+        'Nama Siswa': s.nama_siswa,
+        Kelas: s.kelas,
+        'Judul Game': matchedGame?.judul || s.game_code,
+        'Kode Game': s.game_code,
+        'Mata Pelajaran': matchedGame?.mata_pelajaran || '—',
+        'Jawaban Benar': s.jumlah_benar,
+        'Jawaban Salah': s.jumlah_salah,
+        'Skor Akhir': s.skor,
+        [`Status (KKM ${kkmThreshold})`]: tuntas,
+        'Waktu Selesai': formatDateTimeId(s.waktu_selesai || s.createdAt),
+      };
+    });
+
+    const summaryRows = [
+      { Metrik: 'Total Peserta', Nilai: filteredSessions.length },
+      { Metrik: 'Nilai Rata-Rata', Nilai: filteredAvgScore },
+      { Metrik: `KKM / Ketuntasan`, Nilai: kkmThreshold },
+      { Metrik: 'Jumlah Tuntas', Nilai: filteredPassCount },
+      { Metrik: 'Persentase Ketuntasan (%)', Nilai: `${filteredPassRate}%` },
+      { Metrik: 'Skor Tertinggi', Nilai: filteredHighLow.max },
+      { Metrik: 'Skor Terendah', Nilai: filteredHighLow.min },
+    ];
+
+    const questionRows = questionErrorAnalysis.map((q, idx) => ({
+      Peringkat: idx + 1,
+      'Judul Game': q.gameTitle,
+      'No Soal': q.questionNumber,
+      Pertanyaan: q.pertanyaan,
+      'Total Dijawab': q.totalAttempts,
+      'Jumlah Salah': q.wrongCount,
+      'Persentase Salah (%)': `${q.wrongPercent}%`,
+    }));
+
+    const wb = XLSX.utils.book_new();
+    const wsStudents = XLSX.utils.json_to_sheet(studentRows);
+    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+    XLSX.utils.book_append_sheet(wb, wsStudents, 'Hasil Siswa');
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan');
+    if (questionRows.length > 0) {
+      const wsQuestions = XLSX.utils.json_to_sheet(questionRows);
+      XLSX.utils.book_append_sheet(wb, wsQuestions, 'Analisis Soal');
+    }
+
+    const fileName = `Laporan-Game-SIPENA-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+    showToast({
+      variant: 'success',
+      title: 'Laporan Excel Diunduh',
+      description: `Berhasil mengekspor ${filteredSessions.length} hasil siswa ke ${fileName}`,
+    });
+  };
 
   if (loading) {
     return <LoadingState label="Memuat data kelas, mapel, TP/ATP, modul, dan game dari Firestore..." />;
@@ -1217,7 +1642,7 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
           }`}
         >
           <Trophy className="w-4 h-4" />
-          Hasil &amp; Analisis Siswa
+          Hasil &amp; Analisis Siswa ({sessions.length})
         </button>
       </div>
 
@@ -1800,6 +2225,18 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
                           {g.game_code}
                         </button>
                         <span>{g.daftar_pertanyaan?.length || 0} soal</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAnalyticsGameFilter(g.id);
+                            setActiveTab('analytics');
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-900/60 hover:bg-amber-100 cursor-pointer font-medium"
+                          title="Lihat hasil peserta untuk game ini"
+                        >
+                          <Users className="w-3 h-3" />
+                          {(sessionsByGameId.get(g.id) || []).length} peserta
+                        </button>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Button
@@ -1937,23 +2374,44 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
       {/* TAB 5: HASIL & ANALISIS */}
       {activeTab === 'analytics' && (
         <div className="bg-white dark:bg-[#131c26] rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm space-y-6">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-              Hasil Permainan &amp; Analisis Hasil Belajar Siswa
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Rekapitulasi data permainan yang tercatat di Firestore. Akses langsung siswa menggunakan token permainan memerlukan endpoint validasi sesi siswa di backend sebelum skor kelas terekam.
-            </p>
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                Hasil Permainan &amp; Analisis Hasil Belajar Siswa
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Rekapitulasi nilai siswa secara real-time dari Portal Bermain Siswa (terpisah dari simulasi pratinjau guru).
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleManualReload}
+                loading={refreshing}
+                icon={<RefreshCw className="w-3.5 h-3.5" />}
+              >
+                Muat Ulang Skor
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleExportAnalyticsExcel}
+                disabled={filteredSessions.length === 0}
+                icon={<Download className="w-3.5 h-3.5" />}
+              >
+                Ekspor Excel (.xlsx)
+              </Button>
+            </div>
           </div>
 
-          {totalPlays === 0 ? (
+          {sessions.length === 0 ? (
             <EmptyState
               icon={<BarChart3 className="w-6 h-6" />}
               title="Belum Ada Sesi Permainan Siswa Tercatat"
               description={
                 games.length > 0
-                  ? `${games.length} game telah tersimpan di Firestore (${activeGames} berstatus Publik). Sesi bermain siswa belum terekam karena portal akses token siswa sisi backend belum diaktifkan.`
+                  ? `${games.length} game telah tersimpan di Firestore (${activeGames} berstatus Publik). Bagikan kode atau QR Code game berstatus Publik kepada siswa; setiap skor yang diselesaikan siswa akan langsung masuk di sini.`
                   : 'Belum ada game atau sesi bermain siswa yang tersimpan di Firestore.'
               }
               action={
@@ -1963,34 +2421,287 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
               }
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs uppercase text-slate-500">
-                    <th className="py-2.5 pr-4">Judul Game</th>
-                    <th className="py-2.5 pr-4">Mapel &amp; Kelas</th>
-                    <th className="py-2.5 pr-4">Dimainkan</th>
-                    <th className="py-2.5 pr-4">Rata-rata</th>
-                    <th className="py-2.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {games.map((g) => {
-                    const rel = resolveGameRelations(g);
-                    return (
-                      <tr key={g.id}>
-                        <td className="py-3 pr-4 font-medium text-slate-900 dark:text-slate-100">{g.judul}</td>
-                        <td className="py-3 pr-4 text-slate-600 dark:text-slate-300">
-                          {rel.subjectLabel} · {rel.classLabel}
-                        </td>
-                        <td className="py-3 pr-4">{g.total_dimainkan}x</td>
-                        <td className="py-3 pr-4 font-semibold">{g.nilai_rata_rata}</td>
-                        <td className="py-3">{g.status_publikasi}</td>
+            <div className="space-y-6">
+              {/* Filter Bar */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="md:col-span-2">
+                  <Select
+                    label="Filter Game"
+                    value={analyticsGameFilter}
+                    onChange={(e) => setAnalyticsGameFilter(e.target.value)}
+                    options={[
+                      { value: '', label: `Semua Game (${sessions.length} sesi)` },
+                      ...games.map((g) => ({
+                        value: g.id,
+                        label: `${g.judul} [${g.game_code}] (${(sessionsByGameId.get(g.id) || []).length} peserta)`,
+                      })),
+                    ]}
+                  />
+                </div>
+                <Input
+                  label="Cari Siswa / Kelas"
+                  value={analyticsSearch}
+                  onChange={(e) => setAnalyticsSearch(e.target.value)}
+                  placeholder="Nama siswa atau kelas..."
+                />
+                <Input
+                  label="KKM Ketuntasan"
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={kkmThreshold}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setKkmThreshold(Number.isFinite(val) ? Math.min(100, Math.max(0, val)) : 75);
+                  }}
+                />
+              </div>
+
+              {/* KPI Summary */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-4">
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">Total Peserta</p>
+                  <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                    {filteredSessions.length}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-4">
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">Rata-Rata Nilai</p>
+                  <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">
+                    {filteredSessions.length > 0 ? filteredAvgScore : '—'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-4">
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">
+                    Ketuntasan (≥ {kkmThreshold})
+                  </p>
+                  <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">
+                    {filteredPassRate}%{' '}
+                    <span className="text-xs font-normal text-slate-500">
+                      ({filteredPassCount}/{filteredSessions.length})
+                    </span>
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-4">
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">Tertinggi / Terendah</p>
+                  <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">
+                    {filteredSessions.length > 0
+                      ? `${filteredHighLow.max} / ${filteredHighLow.min}`
+                      : '—'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Tabel 1: Daftar Nilai Siswa */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-emerald-600" />
+                  Daftar Nilai Peserta Didik ({filteredSessions.length})
+                </h3>
+                {filteredSessions.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+                    Tidak ada hasil siswa yang cocok dengan filter saat ini.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                    <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                      <thead className="bg-slate-50 dark:bg-slate-900/60">
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+                          <th className="py-3 px-3">No</th>
+                          <th className="py-3 px-3">Nama Siswa</th>
+                          <th className="py-3 px-3">Kelas</th>
+                          <th className="py-3 px-3">Game</th>
+                          <th className="py-3 px-3">Benar / Salah</th>
+                          <th className="py-3 px-3">Skor</th>
+                          <th className="py-3 px-3">Ketuntasan</th>
+                          <th className="py-3 px-3">Waktu Selesai</th>
+                          <th className="py-3 px-3 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {filteredSessions.map((s, idx) => {
+                          const matchedGame = resolveSessionGame(s);
+                          const isPass = Number(s.skor || 0) >= kkmThreshold;
+                          return (
+                            <tr
+                              key={s.id}
+                              className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40"
+                            >
+                              <td className="py-3 px-3 text-slate-500">{idx + 1}</td>
+                              <td className="py-3 px-3 font-semibold text-slate-900 dark:text-slate-100">
+                                {s.nama_siswa}
+                              </td>
+                              <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
+                                {s.kelas}
+                              </td>
+                              <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
+                                <div className="font-medium text-slate-800 dark:text-slate-200">
+                                  {matchedGame?.judul || s.game_code}
+                                </div>
+                                <div className="text-[11px] font-mono text-slate-500">
+                                  {s.game_code}
+                                </div>
+                              </td>
+                              <td className="py-3 px-3 whitespace-nowrap">
+                                <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                                  {s.jumlah_benar}
+                                </span>{' '}
+                                /{' '}
+                                <span className="text-red-600 dark:text-red-400 font-semibold">
+                                  {s.jumlah_salah}
+                                </span>
+                              </td>
+                              <td className="py-3 px-3 font-bold text-base text-slate-900 dark:text-slate-100">
+                                {s.skor}
+                              </td>
+                              <td className="py-3 px-3 whitespace-nowrap">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                                    isPass
+                                      ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                                      : 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300'
+                                  }`}
+                                >
+                                  {isPass ? 'Tuntas' : 'Belum Tuntas'}
+                                </span>
+                              </td>
+                              <td className="py-3 px-3 text-xs text-slate-500 whitespace-nowrap">
+                                {formatDateTimeId(s.waktu_selesai || s.createdAt)}
+                              </td>
+                              <td className="py-3 px-3 text-right">
+                                <button
+                                  type="button"
+                                  disabled={deletingSessionId === s.id}
+                                  onClick={() => handleDeleteSession(s.id)}
+                                  className="text-xs text-red-600 hover:text-red-800 dark:text-red-400 p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer disabled:opacity-50"
+                                  title="Hapus data sesi siswa ini"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Tabel 2: Ringkasan Per Game */}
+              <div className="space-y-3 pt-2">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-emerald-600" />
+                  Ringkasan Per Game
+                </h3>
+                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                  <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                    <thead className="bg-slate-50 dark:bg-slate-900/60">
+                      <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase text-slate-500">
+                        <th className="py-2.5 px-3">Judul Game</th>
+                        <th className="py-2.5 px-3">Mapel &amp; Kelas</th>
+                        <th className="py-2.5 px-3">Peserta</th>
+                        <th className="py-2.5 px-3">Rata-Rata</th>
+                        <th className="py-2.5 px-3">Ketuntasan</th>
+                        <th className="py-2.5 px-3">Status</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {games.map((g) => {
+                        const rel = resolveGameRelations(g);
+                        const gameSessions = sessionsByGameId.get(g.id) || [];
+                        const count = gameSessions.length;
+                        const gAvg =
+                          count > 0
+                            ? (
+                                gameSessions.reduce((acc, s) => acc + Number(s.skor || 0), 0) /
+                                count
+                              ).toFixed(1)
+                            : '—';
+                        const gPass =
+                          count > 0
+                            ? Math.round(
+                                (gameSessions.filter((s) => Number(s.skor || 0) >= kkmThreshold)
+                                  .length /
+                                  count) *
+                                  100
+                              )
+                            : 0;
+                        return (
+                          <tr key={g.id}>
+                            <td className="py-3 px-3 font-medium text-slate-900 dark:text-slate-100">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setAnalyticsGameFilter((prev) => (prev === g.id ? '' : g.id))
+                                }
+                                className="text-left hover:text-emerald-700 dark:hover:text-emerald-400 cursor-pointer"
+                              >
+                                {g.judul}
+                              </button>
+                            </td>
+                            <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
+                              {rel.subjectLabel} · {rel.classLabel}
+                            </td>
+                            <td className="py-3 px-3 font-semibold">{count}x</td>
+                            <td className="py-3 px-3 font-semibold text-emerald-700 dark:text-emerald-400">
+                              {gAvg}
+                            </td>
+                            <td className="py-3 px-3">{count > 0 ? `${gPass}%` : '—'}</td>
+                            <td className="py-3 px-3">{g.status_publikasi}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Analisis Soal Paling Banyak Dijawab Salah */}
+              {questionErrorAnalysis.length > 0 && (
+                <div className="space-y-3 pt-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600" />
+                    Analisis Soal Paling Banyak Dijawab Salah
+                  </h3>
+                  <div className="space-y-2.5">
+                    {questionErrorAnalysis.slice(0, 8).map((item, idx) => (
+                      <div
+                        key={`${item.gameTitle}-${item.questionNumber}-${idx}`}
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 p-3.5 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2 text-xs">
+                          <div className="space-y-0.5 flex-1 min-w-0">
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              {item.gameTitle} · Soal #{item.questionNumber}
+                            </span>
+                            <p className="font-semibold text-slate-900 dark:text-slate-100">
+                              {item.pertanyaan}
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-bold ${
+                              item.wrongPercent >= 50
+                                ? 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300'
+                                : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                            }`}
+                          >
+                            Salah: {item.wrongCount}/{item.totalAttempts} ({item.wrongPercent}%)
+                          </span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              item.wrongPercent >= 50 ? 'bg-red-500' : 'bg-amber-500'
+                            }`}
+                            style={{ width: `${item.wrongPercent}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
