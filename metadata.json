@@ -1,0 +1,10 @@
+{
+  "name": "Remix SIPENA MISP",
+  "description": "Sistem Pintar Perangkat Ajar Madrasah Ibtidaiyah — Satu Aplikasi, Semua Perangkat Ajar.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,1199 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "Profil pengguna guru pemilik ruang kerja SIPENA MI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "full_name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 150 },
+        "avatar_url": { "type": "string", "maxLength": 250000 },
+        "role": { "type": "string", "enum": ["guru"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "full_name", "role", "createdAt", "updatedAt"]
+    },
+    "Madrasah": {
+      "title": "Madrasah",
+      "description": "Identitas Madrasah Ibtidaiyah untuk kop surat dan metadata perangkat ajar.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_madrasah": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "nsm": { "type": "string", "maxLength": 30 },
+        "npsn": { "type": "string", "maxLength": 30 },
+        "alamat": { "type": "string", "maxLength": 300 },
+        "desa_kelurahan": { "type": "string", "maxLength": 100 },
+        "kecamatan": { "type": "string", "maxLength": 100 },
+        "kabupaten_kota": { "type": "string", "maxLength": 100 },
+        "provinsi": { "type": "string", "maxLength": 100 },
+        "kode_pos": { "type": "string", "maxLength": 15 },
+        "telepon": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 150 },
+        "logo_url": { "type": "string", "maxLength": 250000 },
+        "logo_kanan_url": { "type": "string", "maxLength": 250000 },
+        "nama_kepala_madrasah": { "type": "string", "maxLength": 150 },
+        "nip_kepala_madrasah": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nama_madrasah", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Identitas guru MI beserta NIP, NUPTK, jabatan, dan status kepegawaian.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "madrasah_id": { "type": "string", "maxLength": 128 },
+        "nama_lengkap": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "nip": { "type": "string", "maxLength": 40 },
+        "nuptk": { "type": "string", "maxLength": 40 },
+        "jabatan": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "pangkat_golongan": { "type": "string", "maxLength": 60 },
+        "status_kepegawaian": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "telepon": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 150 },
+        "is_primary": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nama_lengkap", "jabatan", "status_kepegawaian", "is_primary", "createdAt", "updatedAt"]
+    },
+    "AcademicYear": {
+      "title": "AcademicYear",
+      "description": "Tahun pelajaran dan semester aktif.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tahun_pelajaran": { "type": "string", "maxLength": 20, "pattern": "^\\d{4}/\\d{4}$" },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "is_active": { "type": "boolean" },
+        "tanggal_mulai": { "type": "string", "maxLength": 20 },
+        "tanggal_selesai": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tahun_pelajaran", "semester", "is_active", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Data kelas 1-6 MI, Fase A/B/C, rombongan belajar, dan jumlah peserta didik.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "tingkat": { "type": "number" },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "nama_rombel": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "jumlah_siswa": { "type": "number" },
+        "wali_kelas_id": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tingkat", "fase", "nama_rombel", "jumlah_siswa", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Mata pelajaran umum, keagamaan MI, muatan lokal, dan tambahan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kode_mapel": { "type": "string", "maxLength": 20 },
+        "nama_mapel": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "kelompok": { "type": "string", "enum": ["PAI & Bahasa Arab", "Umum", "Muatan Lokal", "Tambahan"] },
+        "is_default": { "type": "boolean" },
+        "kkm": { "type": "number" },
+        "deskripsi": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nama_mapel", "kelompok", "is_default", "createdAt", "updatedAt"]
+    },
+    "LearningContext": {
+      "title": "LearningContext",
+      "description": "Konteks pembelajaran terpadu sumber seluruh generator AI SIPENA MI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_konteks": { "type": "string", "maxLength": 150 },
+        "madrasah_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "materi_pokok": { "type": "string", "maxLength": 300 },
+        "alokasi_waktu_jp": { "type": "number" },
+        "jumlah_pertemuan": { "type": "number" },
+        "karakteristik_siswa": { "type": "string", "maxLength": 1500 },
+        "kurikulum": { "type": "string", "maxLength": 150 },
+        "referensi_cp": { "type": "string", "maxLength": 3000 },
+        "tujuan_pembelajaran": { "type": "string", "maxLength": 3000 },
+        "model_pembelajaran": { "type": "string", "maxLength": 150 },
+        "metode_pembelajaran": { "type": "string", "maxLength": 300 },
+        "catatan_kurikulum": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fase", "createdAt", "updatedAt"]
+    },
+    "DocumentRecord": {
+      "title": "DocumentRecord",
+      "description": "Arsip dan metadata perangkat ajar MI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "madrasah_id": { "type": "string", "maxLength": 128 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "jenis_dokumen": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "ringkasan": { "type": "string", "maxLength": 1000 },
+        "file_url": { "type": "string", "maxLength": 500 },
+        "folder_name": { "type": "string", "maxLength": 100 },
+        "template_style": { "type": "string", "enum": ["Formal", "Minimalis", "Modern", "Madrasah"] },
+        "content_blocks": { "type": "array" },
+        "linked_source_collection": { "type": "string", "maxLength": 60 },
+        "linked_source_id": { "type": "string", "maxLength": 128 },
+        "tags": { "type": "array" },
+        "version_number": { "type": "number" },
+        "is_archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "judul", "jenis_dokumen", "status", "version_number", "is_archived", "createdAt", "updatedAt"]
+    },
+    "DocumentVersion": {
+      "title": "DocumentVersion",
+      "description": "Riwayat versi dokumen perangkat ajar.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version_number": { "type": "number" },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "catatan_perubahan": { "type": "string", "maxLength": 500 },
+        "snapshot_blocks": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "document_id", "version_number", "judul", "createdAt", "updatedAt"]
+    },
+    "TemplateRecord": {
+      "title": "TemplateRecord",
+      "description": "Template struktur dokumen perangkat ajar.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama_template": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "jenis_dokumen": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "design_style": { "type": "string", "enum": ["Formal", "Minimalis", "Modern", "Madrasah"] },
+        "deskripsi": { "type": "string", "maxLength": 500 },
+        "struktur_bagian": { "type": "array" },
+        "catatan_format": { "type": "string", "maxLength": 3000 },
+        "is_default": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nama_template", "jenis_dokumen", "is_default", "createdAt", "updatedAt"]
+    },
+    "AiGeneration": {
+      "title": "AiGeneration",
+      "description": "Riwayat pembuatan dokumen dan respons oleh AI Gemini.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "jenis_dokumen": { "type": "string", "maxLength": 60 },
+        "model_name": { "type": "string", "maxLength": 80 },
+        "prompt_summary": { "type": "string", "maxLength": 1000 },
+        "tingkat_kedalaman": { "type": "string", "enum": ["Ringkas", "Standar", "Lengkap"] },
+        "status": { "type": "string", "enum": ["pending", "success", "error"] },
+        "error_message": { "type": "string", "maxLength": 500 },
+        "duration_ms": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "jenis_dokumen", "model_name", "status", "createdAt", "updatedAt"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "Pengaturan preferensi pribadi SIPENA MI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "active_academic_year_id": { "type": "string", "maxLength": 128 },
+        "active_madrasah_id": { "type": "string", "maxLength": 128 },
+        "active_teacher_id": { "type": "string", "maxLength": 128 },
+        "kurikulum_default": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "ukuran_kertas": { "type": "string", "enum": ["A4", "F4", "Letter"] },
+        "kop_surat_otomatis": { "type": "boolean" },
+        "bahasa_dokumen": { "type": "string", "enum": ["id"] },
+        "ai_model_default": { "type": "string", "maxLength": 80 },
+        "ai_provider": { "type": "string", "maxLength": 40 },
+        "ai_base_url": { "type": "string", "maxLength": 300 },
+        "default_export_format": { "type": "string", "enum": ["DOCX", "PDF"] },
+        "default_template_style": { "type": "string", "enum": ["Formal", "Minimalis", "Modern", "Madrasah"] },
+        "kop_config": { "type": "object" },
+        "app_theme": { "type": "string", "enum": ["madrasah-emerald", "emerald-executive", "ocean-sapphire", "royal-teal", "warm-classic"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "kurikulum_default", "ukuran_kertas", "kop_surat_otomatis", "bahasa_dokumen", "createdAt", "updatedAt"]
+    },
+    "LearningOutcome": {
+      "title": "LearningOutcome",
+      "description": "Capaian Pembelajaran (CP) per fase, kelas, dan mata pelajaran MI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "kurikulum": { "type": "string", "maxLength": 150 },
+        "referensi_cp": { "type": "string", "maxLength": 4000 },
+        "elemen_cp": { "type": "array" },
+        "ringkasan_cp": { "type": "string", "maxLength": 5000 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fase", "judul", "elemen_cp", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "LearningObjective": {
+      "title": "LearningObjective",
+      "description": "Tujuan Pembelajaran (TP) yang diturunkan dari CP dengan kata kerja operasional.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "cp_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "materi_pokok": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "source_doc_id": { "type": "string", "maxLength": 128 },
+        "source_updated_at": { "type": "string", "maxLength": 50 },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fase", "judul", "items", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "LearningSequence": {
+      "title": "LearningSequence",
+      "description": "Alur Tujuan Pembelajaran (ATP) terurut dari sederhana ke kompleks beserta JP.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "cp_id": { "type": "string", "maxLength": 128 },
+        "tp_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "total_jp": { "type": "number" },
+        "items": { "type": "array" },
+        "catatan_alur": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "source_doc_id": { "type": "string", "maxLength": 128 },
+        "source_updated_at": { "type": "string", "maxLength": 50 },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fase", "judul", "total_jp", "items", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "AnnualProgram": {
+      "title": "AnnualProgram",
+      "description": "Program Tahunan (PROTA) pembagian materi dan alokasi JP semester ganjil dan genap.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "atp_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "total_jp_tahunan": { "type": "number" },
+        "rows": { "type": "array" },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "source_doc_id": { "type": "string", "maxLength": 128 },
+        "source_updated_at": { "type": "string", "maxLength": 50 },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fase", "judul", "total_jp_tahunan", "rows", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "SemesterProgram": {
+      "title": "SemesterProgram",
+      "description": "Program Semester (PROMES) pembagian bulan, minggu efektif, dan JP.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "prota_id": { "type": "string", "maxLength": 128 },
+        "atp_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "hari_efektif": { "type": "number" },
+        "total_jp": { "type": "number" },
+        "rows": { "type": "array" },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "source_doc_id": { "type": "string", "maxLength": 128 },
+        "source_updated_at": { "type": "string", "maxLength": 50 },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "semester", "fase", "judul", "hari_efektif", "total_jp", "rows", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "LearningCriterion": {
+      "title": "LearningCriterion",
+      "description": "Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) per TP.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "tp_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "pendekatan": { "type": "string", "enum": ["Deskripsi Kriteria", "Rubrik", "Interval Nilai"] },
+        "kkm_referensi": { "type": "number" },
+        "rows": { "type": "array" },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "source_doc_id": { "type": "string", "maxLength": 128 },
+        "source_updated_at": { "type": "string", "maxLength": 50 },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fase", "judul", "pendekatan", "rows", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "TeachingModule": {
+      "title": "TeachingModule",
+      "description": "Modul Ajar MI lengkap 25 komponen terstruktur.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "atp_id": { "type": "string", "maxLength": 128 },
+        "cp_id": { "type": "string", "maxLength": 128 },
+        "tp_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "madrasah_id": { "type": "string", "maxLength": 128 },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "mode_penyusunan": { "type": "string", "maxLength": 60 },
+        "tingkat_kedalaman": { "type": "string", "enum": ["Ringkas", "Standar", "Lengkap"] },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "kurikulum": { "type": "string", "maxLength": 150 },
+        "jumlah_pertemuan": { "type": "number" },
+        "alokasi_waktu_jp": { "type": "number" },
+        "identitas_modul": { "type": "string", "maxLength": 3000 },
+        "kompetensi_awal": { "type": "string", "maxLength": 3000 },
+        "karakteristik_peserta_didik": { "type": "string", "maxLength": 3000 },
+        "profil_lulusan": { "type": "array" },
+        "sarana_prasarana": { "type": "string", "maxLength": 3000 },
+        "target_peserta_didik": { "type": "string", "maxLength": 1500 },
+        "model_pembelajaran": { "type": "string", "maxLength": 300 },
+        "metode_pembelajaran": { "type": "string", "maxLength": 500 },
+        "tujuan_pembelajaran": { "type": "string", "maxLength": 4000 },
+        "pemahaman_bermakna": { "type": "string", "maxLength": 3000 },
+        "pertanyaan_pemantik": { "type": "array" },
+        "persiapan_pembelajaran": { "type": "string", "maxLength": 3000 },
+        "kegiatan_pembelajaran": { "type": "array" },
+        "diferensiasi": { "type": "string", "maxLength": 4000 },
+        "asesmen_awal": { "type": "string", "maxLength": 3000 },
+        "asesmen_formatif": { "type": "string", "maxLength": 3000 },
+        "asesmen_sumatif": { "type": "string", "maxLength": 3000 },
+        "pengayaan_remedial": { "type": "string", "maxLength": 4000 },
+        "refleksi_guru": { "type": "string", "maxLength": 3000 },
+        "refleksi_peserta_didik": { "type": "string", "maxLength": 3000 },
+        "lkpd_ringkas": { "type": "string", "maxLength": 6000 },
+        "bahan_bacaan": { "type": "string", "maxLength": 6000 },
+        "glosarium": { "type": "array" },
+        "daftar_pustaka": { "type": "array" },
+        "lampiran": { "type": "string", "maxLength": 4000 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "source_doc_id": { "type": "string", "maxLength": 128 },
+        "source_updated_at": { "type": "string", "maxLength": 50 },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "judul", "fase", "tingkat_kedalaman", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "Assessment": {
+      "title": "Assessment",
+      "description": "Perangkat asesmen pembelajaran lengkap dengan kisi-kisi, rubrik, dan pedoman penskoran.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "module_id": { "type": "string", "maxLength": 128 },
+        "tp_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "jenis_asesmen": { "type": "string", "enum": ["Diagnostik", "Formatif", "Sumatif"] },
+        "materi_pokok": { "type": "string", "maxLength": 300 },
+        "jumlah_soal": { "type": "number" },
+        "tingkat_kesulitan": { "type": "string", "maxLength": 80 },
+        "kisi_kisi": { "type": "array" },
+        "rubrik_penilaian": { "type": "string", "maxLength": 6000 },
+        "pedoman_penskoran": { "type": "string", "maxLength": 4000 },
+        "analisis_hasil": { "type": "string", "maxLength": 5000 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "source_doc_id": { "type": "string", "maxLength": 128 },
+        "source_updated_at": { "type": "string", "maxLength": 50 },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "judul", "jenis_asesmen", "jumlah_soal", "kisi_kisi", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "AssessmentQuestion": {
+      "title": "AssessmentQuestion",
+      "description": "Butir soal dan kartu soal milik suatu asesmen.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assessment_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nomor_soal": { "type": "number" },
+        "bentuk_soal": { "type": "string", "maxLength": 60 },
+        "level_kognitif": { "type": "string", "maxLength": 40 },
+        "indikator_soal": { "type": "string", "maxLength": 1000 },
+        "tujuan_pembelajaran": { "type": "string", "maxLength": 1000 },
+        "pertanyaan": { "type": "string", "maxLength": 4000 },
+        "opsi_jawaban": { "type": "array" },
+        "pasangan_menjodohkan": { "type": "array" },
+        "kunci_jawaban": { "type": "string", "maxLength": 2000 },
+        "pembahasan": { "type": "string", "maxLength": 3000 },
+        "skor_maksimal": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "assessment_id", "nomor_soal", "bentuk_soal", "pertanyaan", "kunci_jawaban", "skor_maksimal", "createdAt", "updatedAt"]
+    },
+    "Worksheet": {
+      "title": "Worksheet",
+      "description": "Lembar Kerja Peserta Didik (LKPD) terstruktur untuk kelas 1-6 MI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "module_id": { "type": "string", "maxLength": 128 },
+        "assessment_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "identitas_siswa": { "type": "string", "maxLength": 1000 },
+        "tujuan_pembelajaran": { "type": "string", "maxLength": 3000 },
+        "petunjuk_pengerjaan": { "type": "string", "maxLength": 3000 },
+        "alat_bahan": { "type": "array" },
+        "materi_singkat": { "type": "string", "maxLength": 5000 },
+        "langkah_kegiatan": { "type": "array" },
+        "aktivitas_individu": { "type": "string", "maxLength": 5000 },
+        "aktivitas_kelompok": { "type": "string", "maxLength": 5000 },
+        "pertanyaan_panduan": { "type": "array" },
+        "kesimpulan": { "type": "string", "maxLength": 2000 },
+        "refleksi_siswa": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "source_doc_id": { "type": "string", "maxLength": 128 },
+        "source_updated_at": { "type": "string", "maxLength": 50 },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "judul", "fase", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "TeachingMaterial": {
+      "title": "TeachingMaterial",
+      "description": "Bahan Ajar siswa MI yang jelas dan sesuai perkembangan usia.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "module_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "bab_materi": { "type": "string", "maxLength": 300 },
+        "ringkasan_materi": { "type": "string", "maxLength": 5000 },
+        "penjelasan_konsep": { "type": "string", "maxLength": 10000 },
+        "contoh_penerapan": { "type": "string", "maxLength": 6000 },
+        "aktivitas_belajar": { "type": "string", "maxLength": 5000 },
+        "latihan_soal": { "type": "array" },
+        "glosarium": { "type": "array" },
+        "rangkuman": { "type": "string", "maxLength": 4000 },
+        "refleksi": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "source_doc_id": { "type": "string", "maxLength": 128 },
+        "source_updated_at": { "type": "string", "maxLength": 50 },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "judul", "fase", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "TeacherJournal": {
+      "title": "TeacherJournal",
+      "description": "Administrasi Guru dan Laporan Hasil Belajar MI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "jenis_administrasi": { "type": "string", "maxLength": 80 },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "tanggal": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "entries": { "type": "array" },
+        "catatan_naratif": { "type": "string", "maxLength": 10000 },
+        "rekomendasi_tindak_lanjut": { "type": "string", "maxLength": 4000 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "jenis_administrasi", "judul", "entries", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "AiConversation": {
+      "title": "AiConversation",
+      "description": "Sesi percakapan AI Assistant Guru MI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "reference_document_ids": { "type": "array" },
+        "model_name": { "type": "string", "maxLength": 80 },
+        "last_message_preview": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "model_name", "createdAt", "updatedAt"]
+    },
+    "AiMessage": {
+      "title": "AiMessage",
+      "description": "Pesan dalam percakapan AI Assistant Guru MI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "conversation_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 25000 },
+        "model_name": { "type": "string", "maxLength": 80 },
+        "suggested_doc_type": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "conversation_id", "role", "content", "createdAt", "updatedAt"]
+    },
+    "ReferenceDocument": {
+      "title": "ReferenceDocument",
+      "description": "Dokumen referensi yang diunggah dan dianalisis untuk acuan generator AI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "file_name": { "type": "string", "maxLength": 200 },
+        "file_type": { "type": "string", "enum": ["pdf", "docx", "txt"] },
+        "file_size_bytes": { "type": "number" },
+        "extracted_text": { "type": "string", "maxLength": 60000 },
+        "summary": { "type": "string", "maxLength": 5000 },
+        "key_points": { "type": "array" },
+        "detected_subject": { "type": "string", "maxLength": 120 },
+        "detected_fase": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "file_name", "file_type", "file_size_bytes", "extracted_text", "createdAt", "updatedAt"]
+    },
+    "DocumentRelationship": {
+      "title": "DocumentRelationship",
+      "description": "Keterhubungan antar perangkat ajar (CP -> TP -> ATP -> PROTA/PROMES -> KKTP -> Modul Ajar -> Asesmen -> LKPD).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "source_collection": { "type": "string", "maxLength": 60 },
+        "source_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "source_title": { "type": "string", "maxLength": 200 },
+        "source_type": { "type": "string", "maxLength": 60 },
+        "source_updated_at": { "type": "string", "maxLength": 50 },
+        "target_collection": { "type": "string", "maxLength": 60 },
+        "target_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "target_title": { "type": "string", "maxLength": 200 },
+        "target_type": { "type": "string", "maxLength": 60 },
+        "synced_at": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "source_collection", "source_id", "source_type", "target_collection", "target_id", "target_type", "synced_at", "createdAt", "updatedAt"]
+    },
+    "StudentReport": {
+      "title": "StudentReport",
+      "description": "Pengolahan nilai dan Laporan Hasil Belajar siswa MI berbasis nilai riil.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "madrasah_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "kkm": { "type": "number" },
+        "jumlah_bab": { "type": "number" },
+        "bobot_formatif": { "type": "number" },
+        "bobot_sumatif": { "type": "number" },
+        "bobot_keterampilan": { "type": "number" },
+        "bobot_sas": { "type": "number" },
+        "students": { "type": "array" },
+        "catatan_kelas": { "type": "string", "maxLength": 5000 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "semester", "fase", "judul", "kkm", "students", "status", "version_number", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data peserta didik (siswa) Madrasah Ibtidaiyah per rombongan belajar.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "nis": { "type": "string", "maxLength": 30 },
+        "nisn": { "type": "string", "maxLength": 30 },
+        "nama_lengkap": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "jenis_kelamin": { "type": "string", "enum": ["L", "P"] },
+        "tempat_lahir": { "type": "string", "maxLength": 100 },
+        "tanggal_lahir": { "type": "string", "maxLength": 20 },
+        "nama_orang_tua": { "type": "string", "maxLength": 150 },
+        "telepon_orang_tua": { "type": "string", "maxLength": 30 },
+        "alamat": { "type": "string", "maxLength": 300 },
+        "status_siswa": { "type": "string", "enum": ["Aktif", "Pindah", "Lulus", "Nonaktif"] },
+        "catatan": { "type": "string", "maxLength": 500 },
+        "barcode_code": { "type": "string", "maxLength": 80 },
+        "face_descriptor": { "type": "array" },
+        "face_enrolled_at": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nama_lengkap", "jenis_kelamin", "status_siswa", "createdAt", "updatedAt"]
+    },
+    "StudentRaportCard": {
+      "title": "StudentRaportCard",
+      "description": "Data pelengkap rapor siswa MI (kokurikuler/P5RA, ekstrakurikuler, prestasi, ketidakhadiran, catatan wali kelas, dan keputusan).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "madrasah_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "student_id": { "type": "string", "maxLength": 128 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "sikap_spiritual": { "type": "string", "maxLength": 200 },
+        "sikap_sosial": { "type": "string", "maxLength": 200 },
+        "deskripsi_kokurikuler": { "type": "string", "maxLength": 3000 },
+        "ekstrakurikuler": { "type": "array" },
+        "prestasi": { "type": "array" },
+        "ketidakhadiran_mode": { "type": "string", "enum": ["sync", "manual"] },
+        "sakit_manual": { "type": "number" },
+        "izin_manual": { "type": "number" },
+        "alpa_manual": { "type": "number" },
+        "catatan_wali_kelas": { "type": "string", "maxLength": 3000 },
+        "keputusan_kenaikan": { "type": "string", "maxLength": 200 },
+        "tempat_rapor": { "type": "string", "maxLength": 120 },
+        "tanggal_rapor": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "student_id", "semester", "fase", "status", "createdAt", "updatedAt"]
+    },
+    "AcademicCalendar": {
+      "title": "AcademicCalendar",
+      "description": "Kalender akademik madrasah dan distribusi pekan/hari efektif.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "madrasah_id": { "type": "string", "maxLength": 128 },
+        "semester_cakupan": { "type": "string", "maxLength": 50 },
+        "judul": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "kurikulum": { "type": "string", "maxLength": 100 },
+        "total_hari_efektif_ganjil": { "type": "number" },
+        "total_hari_efektif_genap": { "type": "number" },
+        "total_pekan_efektif_ganjil": { "type": "number" },
+        "total_pekan_efektif_genap": { "type": "number" },
+        "rekap_bulanan": { "type": "array" },
+        "agenda_penting": { "type": "array" },
+        "catatan": { "type": "string", "maxLength": 5000 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "judul", "createdAt", "updatedAt"]
+    },
+    "EffectiveWeekPlan": {
+      "title": "EffectiveWeekPlan",
+      "description": "Rencana Pekan Efektif (RPE) dan distribusi alokasi waktu mata pelajaran.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "document_id": { "type": "string", "maxLength": 128 },
+        "learning_context_id": { "type": "string", "maxLength": 128 },
+        "kaldik_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "maxLength": 10 },
+        "semester": { "type": "string", "maxLength": 30 },
+        "judul": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "jp_per_minggu": { "type": "number" },
+        "total_pekan": { "type": "number" },
+        "pekan_tidak_efektif": { "type": "number" },
+        "pekan_efektif": { "type": "number" },
+        "total_jam_efektif": { "type": "number" },
+        "jam_cadangan": { "type": "number" },
+        "jam_pembelajaran_efektif": { "type": "number" },
+        "hari_efektif": { "type": "number" },
+        "rincian_bulanan": { "type": "array" },
+        "rincian_tidak_efektif": { "type": "array" },
+        "distribusi_materi": { "type": "array" },
+        "catatan": { "type": "string", "maxLength": 5000 },
+        "status": { "type": "string", "enum": ["Draft", "Dalam pemeriksaan", "Disetujui guru", "Final", "Arsip"] },
+        "source_doc_id": { "type": "string", "maxLength": 128 },
+        "source_updated_at": { "type": "string", "maxLength": 60 },
+        "version_number": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "judul", "createdAt", "updatedAt"]
+    },
+    "StudentAttendanceSession": {
+      "title": "StudentAttendanceSession",
+      "description": "Sesi presensi kehadiran siswa MI harian atau per mata pelajaran.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "madrasah_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "tanggal": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "maxLength": 30 },
+        "jenis_presensi": { "type": "string", "maxLength": 50 },
+        "pertemuan_ke": { "type": "number" },
+        "materi_pembelajaran": { "type": "string", "maxLength": 500 },
+        "catatan_sesi": { "type": "string", "maxLength": 1000 },
+        "total_hadir": { "type": "number" },
+        "total_terlambat": { "type": "number" },
+        "total_sakit": { "type": "number" },
+        "total_izin": { "type": "number" },
+        "total_alpa": { "type": "number" },
+        "records": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tanggal", "createdAt", "updatedAt"]
+    },
+    "BkCase": {
+      "title": "BkCase",
+      "description": "Catatan bimbingan konseling dan penanganan perilaku siswa.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "semester": { "type": "string", "maxLength": 30 },
+        "tanggal": { "type": "string", "maxLength": 30 },
+        "jenis_entry": { "type": "string", "maxLength": 50 },
+        "layanan_bk": { "type": "string", "maxLength": 50 },
+        "bidang_masalah": { "type": "string", "maxLength": 50 },
+        "tingkat_urgensi": { "type": "string", "maxLength": 50 },
+        "judul_kasus": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "keluhan_deskripsi": { "type": "string", "maxLength": 5000 },
+        "faktor_penyebab": { "type": "string", "maxLength": 5000 },
+        "tindakan_penanganan": { "type": "string", "maxLength": 5000 },
+        "kesepakatan_tindak_lanjut": { "type": "string", "maxLength": 5000 },
+        "poin_perubahan": { "type": "number" },
+        "status_kasus": { "type": "string", "maxLength": 50 },
+        "perlu_panggil_ortu": { "type": "boolean" },
+        "rahasia": { "type": "boolean" },
+        "tanggal_tindak_lanjut": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "student_id", "tanggal", "judul_kasus", "createdAt", "updatedAt"]
+    },
+    "BkSchedule": {
+      "title": "BkSchedule",
+      "description": "Jadwal temu bimbingan konseling dan pemanggilan wali murid.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "jenis_kegiatan": { "type": "string", "maxLength": 100 },
+        "tanggal": { "type": "string", "maxLength": 30 },
+        "waktu_mulai": { "type": "string", "maxLength": 30 },
+        "lokasi": { "type": "string", "maxLength": 150 },
+        "topik_agenda": { "type": "string", "minLength": 2, "maxLength": 250 },
+        "peserta_wali": { "type": "string", "maxLength": 200 },
+        "status_jadwal": { "type": "string", "maxLength": 50 },
+        "catatan_hasil": { "type": "string", "maxLength": 5000 },
+        "nomor_surat": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tanggal", "topik_agenda", "createdAt", "updatedAt"]
+    },
+    "TeacherPerformance": {
+      "title": "TeacherPerformance",
+      "description": "Portofolio bukti kinerja guru dan Pengembangan Keprofesian Berkelanjutan (PKB).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "semester": { "type": "string", "maxLength": 30 },
+        "domain_pkb": { "type": "string", "maxLength": 50 },
+        "indikator_kinerja": { "type": "string", "minLength": 2, "maxLength": 250 },
+        "bukti_fisik": { "type": "string", "maxLength": 500 },
+        "tautan_dokumen": { "type": "string", "maxLength": 500 },
+        "catatan_refleksi": { "type": "string", "maxLength": 5000 },
+        "skor_penilaian": { "type": "number" },
+        "status": { "type": "string", "maxLength": 50 },
+        "tanggal_unggah": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "indikator_kinerja", "tanggal_unggah", "createdAt", "updatedAt"]
+    },
+    "TeacherSchedule": {
+      "title": "TeacherSchedule",
+      "description": "Jadwal mengajar mingguan guru madrasah terintegrasi TP dan RPE.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacher_id": { "type": "string", "maxLength": 128 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "academic_year_id": { "type": "string", "maxLength": 128 },
+        "semester": { "type": "string", "maxLength": 30 },
+        "hari": { "type": "string", "minLength": 2, "maxLength": 30 },
+        "jam_ke": { "type": "string", "maxLength": 30 },
+        "waktu_mulai": { "type": "string", "maxLength": 30 },
+        "waktu_selesai": { "type": "string", "maxLength": 30 },
+        "jp_count": { "type": "number" },
+        "ruangan": { "type": "string", "maxLength": 100 },
+        "catatan_materi": { "type": "string", "maxLength": 2000 },
+        "linked_tp_ids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "hari", "createdAt", "updatedAt"]
+    },
+    "LearningGame": {
+      "title": "LearningGame",
+      "description": "Game pembelajaran interaktif MI yang tertaut langsung ke data kelas, mata pelajaran, TP/ATP, Modul Ajar, dan Bahan Ajar SIPENA MI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "judul": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "class_id": { "type": "string", "maxLength": 128 },
+        "subject_id": { "type": "string", "maxLength": 128 },
+        "fase": { "type": "string", "enum": ["A", "B", "C"] },
+        "tp_id": { "type": "string", "maxLength": 128 },
+        "atp_id": { "type": "string", "maxLength": 128 },
+        "tp_kode": { "type": "string", "maxLength": 60 },
+        "module_id": { "type": "string", "maxLength": 128 },
+        "material_id": { "type": "string", "maxLength": 128 },
+        "source_collection": { "type": "string", "maxLength": 60 },
+        "source_id": { "type": "string", "maxLength": 128 },
+        "kelas": { "type": "string", "maxLength": 100 },
+        "mata_pelajaran": { "type": "string", "maxLength": 150 },
+        "materi": { "type": "string", "maxLength": 500 },
+        "tujuan_pembelajaran": { "type": "string", "maxLength": 3000 },
+        "jenis_game": {
+          "type": "string",
+          "enum": [
+            "kuis_pilihan_ganda",
+            "benar_salah",
+            "cocokkan_pasangan",
+            "teka_teki_kata",
+            "roda_keberuntungan",
+            "memory_card",
+            "petualangan_edukasi"
+          ]
+        },
+        "tingkat_kesulitan": { "type": "string", "enum": ["Mudah", "Sedang", "Menantang"] },
+        "daftar_pertanyaan": { "type": "array" },
+        "pengaturan_permainan": { "type": "object" },
+        "status_publikasi": { "type": "string", "enum": ["Draft", "Publik", "Diarsipkan"] },
+        "game_code": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "total_dimainkan": { "type": "number" },
+        "nilai_rata_rata": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "judul", "jenis_game", "daftar_pertanyaan", "status_publikasi", "game_code", "createdAt", "updatedAt"]
+    },
+    "LearningGameSession": {
+      "title": "LearningGameSession",
+      "description": "Sesi dan hasil permainan peserta didik.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "game_id": { "type": "string", "maxLength": 128 },
+        "game_code": { "type": "string", "maxLength": 40 },
+        "nama_siswa": { "type": "string", "maxLength": 150 },
+        "kelas": { "type": "string", "maxLength": 100 },
+        "jawaban_peserta": { "type": "array" },
+        "skor": { "type": "number" },
+        "jumlah_benar": { "type": "number" },
+        "jumlah_salah": { "type": "number" },
+        "waktu_mulai": { "type": "string", "format": "date-time" },
+        "waktu_selesai": { "type": "string", "format": "date-time" },
+        "status_penyelesaian": { "type": "string", "enum": ["Selesai", "Berlangsung"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["game_id", "game_code", "nama_siswa", "kelas", "skor", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Profil pengguna pribadi (docId = auth.uid)."
+    },
+    "/madrasah/{madrasahId}": {
+      "schema": { "$ref": "#/entities/Madrasah" },
+      "description": "Identitas Madrasah Ibtidaiyah milik pengguna."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Data guru milik pengguna."
+    },
+    "/academic_years/{academicYearId}": {
+      "schema": { "$ref": "#/entities/AcademicYear" },
+      "description": "Tahun pelajaran dan semester milik pengguna."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Data kelas 1-6 dan rombel milik pengguna."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Mata pelajaran MI milik pengguna."
+    },
+    "/learning_contexts/{contextId}": {
+      "schema": { "$ref": "#/entities/LearningContext" },
+      "description": "Konteks pembelajaran milik pengguna."
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/DocumentRecord" },
+      "description": "Arsip dan perangkat ajar milik pengguna."
+    },
+    "/documents/{documentId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/DocumentVersion" },
+      "description": "Subkoleksi riwayat versi dokumen."
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/TemplateRecord" },
+      "description": "Template perangkat ajar milik pengguna."
+    },
+    "/ai_generations/{generationId}": {
+      "schema": { "$ref": "#/entities/AiGeneration" },
+      "description": "Riwayat generasi AI milik pengguna."
+    },
+    "/app_settings/{userId}": {
+      "schema": { "$ref": "#/entities/AppSetting" },
+      "description": "Pengaturan aplikasi pribadi (docId = auth.uid)."
+    },
+    "/learning_outcomes/{outcomeId}": {
+      "schema": { "$ref": "#/entities/LearningOutcome" },
+      "description": "Capaian Pembelajaran (CP) milik pengguna."
+    },
+    "/learning_objectives/{objectiveId}": {
+      "schema": { "$ref": "#/entities/LearningObjective" },
+      "description": "Tujuan Pembelajaran (TP) milik pengguna."
+    },
+    "/learning_sequences/{sequenceId}": {
+      "schema": { "$ref": "#/entities/LearningSequence" },
+      "description": "Alur Tujuan Pembelajaran (ATP) milik pengguna."
+    },
+    "/annual_programs/{programId}": {
+      "schema": { "$ref": "#/entities/AnnualProgram" },
+      "description": "Program Tahunan (PROTA) milik pengguna."
+    },
+    "/semester_programs/{programId}": {
+      "schema": { "$ref": "#/entities/SemesterProgram" },
+      "description": "Program Semester (PROMES) milik pengguna."
+    },
+    "/learning_criteria/{criterionId}": {
+      "schema": { "$ref": "#/entities/LearningCriterion" },
+      "description": "Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) milik pengguna."
+    },
+    "/teaching_modules/{moduleId}": {
+      "schema": { "$ref": "#/entities/TeachingModule" },
+      "description": "Modul Ajar MI lengkap milik pengguna."
+    },
+    "/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/Assessment" },
+      "description": "Asesmen pembelajaran milik pengguna."
+    },
+    "/assessment_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/AssessmentQuestion" },
+      "description": "Butir dan kartu soal asesmen milik pengguna."
+    },
+    "/worksheets/{worksheetId}": {
+      "schema": { "$ref": "#/entities/Worksheet" },
+      "description": "LKPD milik pengguna."
+    },
+    "/teaching_materials/{materialId}": {
+      "schema": { "$ref": "#/entities/TeachingMaterial" },
+      "description": "Bahan ajar siswa milik pengguna."
+    },
+    "/teacher_journals/{journalId}": {
+      "schema": { "$ref": "#/entities/TeacherJournal" },
+      "description": "Administrasi guru dan laporan hasil belajar milik pengguna."
+    },
+    "/ai_conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/AiConversation" },
+      "description": "Sesi percakapan AI Assistant milik pengguna."
+    },
+    "/ai_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiMessage" },
+      "description": "Pesan percakapan AI Assistant milik pengguna."
+    },
+    "/reference_documents/{referenceId}": {
+      "schema": { "$ref": "#/entities/ReferenceDocument" },
+      "description": "Dokumen referensi hasil ekstraksi milik pengguna."
+    },
+    "/document_relationships/{relationshipId}": {
+      "schema": { "$ref": "#/entities/DocumentRelationship" },
+      "description": "Relasi asal-usul dokumen perangkat ajar milik pengguna."
+    },
+    "/student_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/StudentReport" },
+      "description": "Buku nilai dan laporan hasil belajar siswa MI milik pengguna."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Data daftar siswa Madrasah Ibtidaiyah milik pengguna."
+    },
+    "/student_raport_cards/{cardId}": {
+      "schema": { "$ref": "#/entities/StudentRaportCard" },
+      "description": "Data pelengkap rapor siswa MI milik pengguna."
+    },
+    "/academic_calendars/{calendarId}": {
+      "schema": { "$ref": "#/entities/AcademicCalendar" },
+      "description": "Kalender akademik madrasah dan distribusi pekan/hari efektif milik pengguna."
+    },
+    "/effective_week_plans/{planId}": {
+      "schema": { "$ref": "#/entities/EffectiveWeekPlan" },
+      "description": "Rencana Pekan Efektif (RPE) milik pengguna."
+    },
+    "/student_attendance_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudentAttendanceSession" },
+      "description": "Sesi presensi kehadiran siswa MI milik pengguna."
+    },
+    "/bk_cases/{caseId}": {
+      "schema": { "$ref": "#/entities/BkCase" },
+      "description": "Catatan bimbingan konseling siswa MI milik pengguna."
+    },
+    "/bk_schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/BkSchedule" },
+      "description": "Jadwal konseling dan pertemuan wali murid milik pengguna."
+    },
+    "/teacher_performances/{performanceId}": {
+      "schema": { "$ref": "#/entities/TeacherPerformance" },
+      "description": "Portofolio bukti kinerja guru dan PKB milik pengguna."
+    },
+    "/teacher_schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/TeacherSchedule" },
+      "description": "Jadwal mengajar mingguan guru madrasah milik pengguna."
+    },
+    "/learning_games/{gameId}": {
+      "schema": { "$ref": "#/entities/LearningGame" },
+      "description": "Game pembelajaran interaktif Learning Game Center milik pengguna."
+    },
+    "/learning_game_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/LearningGameSession" },
+      "description": "Sesi dan hasil permainan peserta didik."
+    }
+  }
+}
