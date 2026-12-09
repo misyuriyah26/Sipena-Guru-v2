@@ -4,14 +4,12 @@ import { PWAInstallButton } from '../components/pwa/PWAInstallButton';
 import { Button } from '../components/ui/Button';
 import { useColorMode } from '../hooks/useColorMode';
 import { useToast } from '../hooks/useToast';
-import { useAuth } from '../hooks/useAuth';
 import { authService } from '../services/authService';
 import { extractErrorMessage } from '../utils/format';
 
 export function LoginPage() {
   const { showToast } = useToast();
   const { isDark, toggleColorMode } = useColorMode();
-  const { signInLocalTeacher } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -29,26 +27,9 @@ export function LoginPage() {
       setErrorMessage(
         extractErrorMessage(
           err,
-          'Gagal masuk menggunakan akun Google (403/Popup diblokir). Silakan gunakan tombol Masuk Instan di bawah.'
+          'Gagal masuk menggunakan akun Google. Pastikan pop-up browser diizinkan lalu coba lagi.'
         )
       );
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleGuestLogin = () => {
-    setErrorMessage(null);
-    setSubmitting(true);
-    try {
-      signInLocalTeacher();
-      showToast({
-        variant: 'success',
-        title: 'Berhasil Masuk Instan',
-        description: 'Selamat datang di ruang kerja SIPENA-MISP.',
-      });
-    } catch (err) {
-      setErrorMessage('Gagal masuk instan.');
     } finally {
       setSubmitting(false);
     }
@@ -183,16 +164,6 @@ export function LoginPage() {
               className="w-full justify-center py-3.5 text-sm font-semibold shadow-md hover:shadow-lg transition-all"
             >
               Masuk dengan Akun Google
-            </Button>
-
-            <Button
-              type="button"
-              size="lg"
-              loading={submitting}
-              onClick={handleGuestLogin}
-              className="w-full justify-center py-3.5 text-sm font-semibold bg-emerald-700 hover:bg-emerald-800 text-white shadow-md hover:shadow-lg transition-all"
-            >
-              Masuk Instan Guru MI (Lewati Google 403 &amp; Pop-up)
             </Button>
 
             <div className="flex items-center justify-between pt-4 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">

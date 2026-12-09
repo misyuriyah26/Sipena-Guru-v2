@@ -50,8 +50,20 @@ function mapErrorMessageToIndonesian(rawMsg: string): string {
   if (lower.includes('auth/popup-closed-by-user')) {
     return 'Jendela masuk Google ditutup sebelum proses selesai. Silakan coba masuk kembali.';
   }
+  if (lower.includes('auth/cancelled-popup-request')) {
+    return 'Permintaan masuk sebelumnya masih diproses. Tutup jendela pop-up lama lalu klik tombol masuk sekali saja.';
+  }
   if (lower.includes('auth/unauthorized-domain')) {
-    return 'Domain aplikasi belum diizinkan pada konfigurasi Firebase Authentication.';
+    return `Domain "${typeof window !== 'undefined' ? window.location.hostname : ''}" belum terdaftar di Authorized Domains Firebase Authentication.`;
+  }
+  if (lower.includes('auth/operation-not-allowed')) {
+    return 'Metode masuk Google belum diaktifkan pada proyek Firebase Authentication.';
+  }
+  if (lower.includes('auth/web-storage-unsupported')) {
+    return 'Penyimpanan browser (cookie/storage) dinonaktifkan. Aktifkan cookie pihak ketiga atau buka di jendela browser utama.';
+  }
+  if (lower.includes('auth/internal-error')) {
+    return 'Terjadi kendala saat membuka jendela autentikasi Google. Pastikan cookie dan pop-up diizinkan, lalu coba lagi.';
   }
   if (
     lower.includes('network-request-failed') ||

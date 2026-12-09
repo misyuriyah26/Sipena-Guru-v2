@@ -6,109 +6,66 @@ import type { Profile } from '../types/database';
 
 interface AuthContextValue {
   loading: boolean;
-  user: any | null;
+  user: User | null;
   profile: Profile | null;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
-  signInLocalTeacher: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+function clearLegacyLocalAuthStorage() {
+  try {
+    localStorage.removeItem('sipena_local_teacher');
+    localStorage.removeItem('sipena_local_profile');
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [localUser, setLocalUser] = useState<any | null>(() => {
-    try {
-      const saved = localStorage.getItem('sipena_local_teacher');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [profile, setProfile] = useState<Profile | null>(() => {
-    try {
-      const savedP = localStorage.getItem('sipena_local_profile');
-      return savedP ? JSON.parse(savedP) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
 
-  const activeUser = localUser || firebaseUser;
-
-  const loadProfile = async (firebaseUsr: User) => {
+  const loadProfile = async (firebaseUser: User) => {
     try {
-      const ensured = await authService.ensureProfile(firebaseUsr);
+      await firebaseUser.getIdToken();
+      const ensured = await authService.ensureProfile(firebaseUser);
       setProfile(ensured);
-      localStorage.setItem('sipena_local_profile', JSON.stringify(ensured));
-    } catch {
-      // keep fallback
+    } catch (err) {
+      console.warn('Gagal menyinkronkan profil pengguna saat masuk:', err);
+      setProfile(null);
     }
   };
 
   useEffect(() => {
-    if (localUser) {
-      setLoading(false);
-      return;
-    }
+    clearLegacyLocalAuthStorage();
+
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
-      setFirebaseUser(nextUser);
+      setUser(nextUser);
       if (nextUser) {
         await loadProfile(nextUser);
-      } else if (!localUser) {
+      } else {
         setProfile(null);
       }
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [localUser]);
-
-  const signInLocalTeacher = () => {
-    const mockUser = {
-      uid: 'local_teacher_misyuriyah26',
-      email: 'misyuriyah26@gmail.com',
-      displayName: 'Ibu Misyuriyah, S.Pd.I',
-      emailVerified: true,
-      isAnonymous: false,
-    };
-    const mockProfile: Profile = {
-      id: 'local_teacher_misyuriyah26',
-      userId: 'local_teacher_misyuriyah26',
-      full_name: 'Ibu Misyuriyah, S.Pd.I',
-      email: 'misyuriyah26@gmail.com',
-      avatar_url: null,
-      role: 'teacher',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    localStorage.setItem('sipena_local_teacher', JSON.stringify(mockUser));
-    localStorage.setItem('sipena_local_profile', JSON.stringify(mockProfile));
-    setLocalUser(mockUser);
-    setProfile(mockProfile);
-    setLoading(false);
-  };
+  }, []);
 
   const refreshProfile = async () => {
-    if (localUser && profile) return;
-    if (activeUser) {
-      const next = await authService.getProfile(activeUser.uid);
-      if (next) {
-        setProfile(next);
-        localStorage.setItem('sipena_local_profile', JSON.stringify(next));
-      }
+    if (user) {
+      const next = await authService.getProfile(user.uid);
+      if (next) setProfile(next);
     }
   };
 
   const signOut = async () => {
-    try {
-      await authService.signOut();
-    } catch {}
-    localStorage.removeItem('sipena_local_teacher');
-    localStorage.removeItem('sipena_local_profile');
-    setLocalUser(null);
-    setFirebaseUser(null);
+    clearLegacyLocalAuthStorage();
+    await authService.signOut();
+    setUser(null);
     setProfile(null);
   };
 
@@ -116,11 +73,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         loading,
-        user: activeUser,
+        user,
         profile,
         refreshProfile,
         signOut,
-        signInLocalTeacher,
       }}
     >
       {children}

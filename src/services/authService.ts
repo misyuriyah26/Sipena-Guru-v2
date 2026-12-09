@@ -1,4 +1,4 @@
-import { signInWithPopup, signInAnonymously, signOut, type User } from 'firebase/auth';
+import { signInWithPopup, signOut, type User } from 'firebase/auth';
 import { apiRequest } from '../lib/apiClient';
 import { auth, googleProvider } from '../lib/firebase';
 import type { Profile } from '../types/database';
@@ -9,14 +9,13 @@ export const authService = {
   async signInWithGoogle(): Promise<User> {
     const result = await signInWithPopup(auth, googleProvider);
     const user = result.user;
-    await this.ensureProfile(user);
-    return user;
-  },
-
-  async signInAsGuest(): Promise<User> {
-    const result = await signInAnonymously(auth);
-    const user = result.user;
-    await this.ensureProfile(user);
+    await user.getIdToken();
+    try {
+      await this.ensureProfile(user);
+    } catch (err) {
+      // Non-fatal: AuthProvider onAuthStateChanged will retry profile sync
+      console.warn('Profil belum sempat dibuat saat login, akan disinkronkan otomatis:', err);
+    }
     return user;
   },
 
