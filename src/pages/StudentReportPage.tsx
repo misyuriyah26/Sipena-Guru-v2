@@ -99,9 +99,11 @@ export function StudentReportPage({ onNavigate }: { onNavigate?: (route: AppRout
     classes,
     subjects,
     draftContext,
+    setActiveSubject,
   } = useLearningContext();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastSyncedContextSubjectRef = useRef<string>(draftContext.subject_id ?? '');
 
   const [loading, setLoading] = useState(true);
   const [savedReports, setSavedReports] = useState<StudentReport[]>([]);
@@ -187,9 +189,22 @@ export function StudentReportPage({ onNavigate }: { onNavigate?: (route: AppRout
         setFase(cls.fase);
       }
     }
-    if (!subjectId && (draftContext.subject_id || subjects[0]?.id)) {
-      const subj = subjects.find((s) => s.id === draftContext.subject_id) ?? subjects[0];
-      if (subj) {
+    if (subjects.length === 0) {
+      if (subjectId) setSubjectId('');
+    } else {
+      const contextSubjValid = Boolean(
+        draftContext.subject_id && subjects.some((s) => s.id === draftContext.subject_id)
+      );
+      const localSubjValid = Boolean(subjectId && subjects.some((s) => s.id === subjectId));
+      const contextChanged = draftContext.subject_id !== lastSyncedContextSubjectRef.current;
+
+      if (contextSubjValid && (!localSubjValid || contextChanged)) {
+        const subj = subjects.find((s) => s.id === draftContext.subject_id)!;
+        lastSyncedContextSubjectRef.current = subj.id;
+        setSubjectId(subj.id);
+        if (subj.kkm !== null && subj.kkm !== undefined) setKkm(subj.kkm);
+      } else if (!localSubjValid && subjects[0]) {
+        const subj = subjects[0];
         setSubjectId(subj.id);
         if (subj.kkm !== null && subj.kkm !== undefined) setKkm(subj.kkm);
       }
@@ -1027,8 +1042,13 @@ export function StudentReportPage({ onNavigate }: { onNavigate?: (route: AppRout
               label="Mata Pelajaran"
               value={subjectId}
               onChange={(e) => {
-                const subj = subjects.find((s) => s.id === e.target.value);
-                setSubjectId(e.target.value);
+                const nextId = e.target.value;
+                const subj = subjects.find((s) => s.id === nextId);
+                lastSyncedContextSubjectRef.current = nextId;
+                setSubjectId(nextId);
+                if (nextId) {
+                  setActiveSubject(nextId);
+                }
                 if (subj?.kkm !== null && subj?.kkm !== undefined) {
                   handleKkmChange(subj.kkm);
                 }

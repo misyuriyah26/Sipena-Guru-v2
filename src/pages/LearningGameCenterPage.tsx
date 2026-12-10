@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Award,
@@ -405,7 +405,18 @@ function buildQuestionsFromSources(params: {
 export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPageProps) {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const { refreshWorkspaceData } = useLearningContext();
+  const {
+    loadingMaster,
+    subjects: contextSubjects,
+    draftContext,
+    setActiveSubject,
+    refreshWorkspaceData,
+  } = useLearningContext();
+  const lastSyncedContextSubjectRef = useRef<string>(draftContext.subject_id ?? '');
+  const latestContextSubjectIdRef = useRef<string>(draftContext.subject_id ?? '');
+  useEffect(() => {
+    latestContextSubjectIdRef.current = draftContext.subject_id ?? '';
+  }, [draftContext.subject_id]);
 
   const [activeTab, setActiveTab] = useState<
     'dashboard' | 'generator' | 'bank' | 'templates' | 'analytics'
@@ -564,6 +575,11 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
           return cls[0]?.id ?? '';
         });
         setGenSubjectId((prev) => {
+          const ctxSubjId = latestContextSubjectIdRef.current;
+          if (ctxSubjId && subjs.some((s) => s.id === ctxSubjId)) {
+            lastSyncedContextSubjectRef.current = ctxSubjId;
+            return ctxSubjId;
+          }
           if (prev && subjs.some((s) => s.id === prev)) return prev;
           return subjs[0]?.id ?? '';
         });
@@ -591,6 +607,31 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
   useEffect(() => {
     loadData(false);
   }, [loadData]);
+
+  useEffect(() => {
+    if (!loadingMaster) {
+      setSubjects(contextSubjects);
+    }
+  }, [loadingMaster, contextSubjects]);
+
+  useEffect(() => {
+    if (subjects.length === 0) {
+      if (genSubjectId) setGenSubjectId('');
+      return;
+    }
+    const contextValid = Boolean(
+      draftContext.subject_id && subjects.some((s) => s.id === draftContext.subject_id)
+    );
+    const localValid = Boolean(genSubjectId && subjects.some((s) => s.id === genSubjectId));
+    const contextChanged = draftContext.subject_id !== lastSyncedContextSubjectRef.current;
+
+    if (contextValid && (!localValid || contextChanged)) {
+      lastSyncedContextSubjectRef.current = draftContext.subject_id ?? '';
+      setGenSubjectId(draftContext.subject_id ?? '');
+    } else if (!localValid) {
+      setGenSubjectId(subjects[0].id);
+    }
+  }, [subjects, draftContext.subject_id, genSubjectId]);
 
   // Real-time live sync for student game sessions from Firestore
   const gameIdsKey = useMemo(
@@ -2002,7 +2043,14 @@ export function LearningGameCenterPage({ onNavigate }: LearningGameCenterPagePro
               <Select
                 label="Mata Pelajaran (Dari Data Mapel SIPENA MI)"
                 value={genSubjectId}
-                onChange={(e) => setGenSubjectId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  lastSyncedContextSubjectRef.current = nextId;
+                  setGenSubjectId(nextId);
+                  if (nextId) {
+                    setActiveSubject(nextId);
+                  }
+                }}
                 options={subjectOptions}
                 placeholder={
                   subjects.length === 0

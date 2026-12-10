@@ -75,6 +75,7 @@ function cleanPayload(data: unknown): Record<string, unknown> {
   delete out.updatedAt;
   delete out.created_at;
   delete out.updated_at;
+  delete out.upsertBySlot;
   return out;
 }
 

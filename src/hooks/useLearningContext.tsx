@@ -57,6 +57,7 @@ interface LearningContextValue {
   setSelectedReferenceIds: (ids: string[]) => void;
   draftContext: LearningContextInput;
   setDraftContext: (updater: LearningContextInput | ((prev: LearningContextInput) => LearningContextInput)) => void;
+  setActiveSubject: (subjectId: string) => void;
   depth: DepthLevel;
   setDepth: (depth: DepthLevel) => void;
   modelName: string;
@@ -69,6 +70,29 @@ interface LearningContextValue {
   syncedModuleId: string;
   setSyncedModuleId: (id: string) => void;
   applyModuleToContext: (mod: TeachingModule) => void;
+}
+
+const ACTIVE_SUBJECT_STORAGE_PREFIX = 'sipena_active_subject_';
+
+function readStoredActiveSubjectId(uid: string): string {
+  try {
+    return localStorage.getItem(`${ACTIVE_SUBJECT_STORAGE_PREFIX}${uid}`) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStoredActiveSubjectId(uid: string, subjectId: string): void {
+  try {
+    const key = `${ACTIVE_SUBJECT_STORAGE_PREFIX}${uid}`;
+    if (subjectId) {
+      localStorage.setItem(key, subjectId);
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 const DEFAULT_DRAFT: LearningContextInput = {
@@ -115,12 +139,18 @@ export function LearningContextProvider({ children }: { children: ReactNode }) {
   const [depth, setDepth] = useState<DepthLevel>('Standar');
   const [modelName, setModelName] = useState('gemini-4-hydrogen');
   const draftPopulatedRef = useRef(false);
+  const masterHydratedRef = useRef(false);
 
   useEffect(() => {
     draftPopulatedRef.current = Boolean(
       draftContext.madrasah_id || draftContext.subject_id || draftContext.materi_pokok
     );
   }, [draftContext.madrasah_id, draftContext.subject_id, draftContext.materi_pokok]);
+
+  useEffect(() => {
+    if (!user || !masterHydratedRef.current) return;
+    writeStoredActiveSubjectId(user.uid, draftContext.subject_id ?? '');
+  }, [user, draftContext.subject_id]);
 
   const refreshWorkspaceData = useCallback(async () => {
     if (!user) {
@@ -198,6 +228,14 @@ export function LearningContextProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      const storedSubjectId = readStoredActiveSubjectId(user.uid);
+      const hasSubject = (id?: string | null) => Boolean(id && subjs.some((s) => s.id === id));
+      const resolveSubjectId = (preferred?: string | null) => {
+        if (hasSubject(preferred)) return preferred as string;
+        if (hasSubject(storedSubjectId)) return storedSubjectId;
+        return subjs[0]?.id ?? '';
+      };
+
       if (!draftPopulatedRef.current) {
         const latestCtx = ctxs[0];
         if (latestCtx) {
@@ -217,7 +255,7 @@ export function LearningContextProvider({ children }: { children: ReactNode }) {
               'Ganjil'
             ),
             class_id: latestCtx.class_id ?? cls[0]?.id ?? '',
-            subject_id: latestCtx.subject_id ?? subjs[0]?.id ?? '',
+            subject_id: resolveSubjectId(storedSubjectId || latestCtx.subject_id),
             fase: safeReqFase(latestCtx.fase ?? cls[0]?.fase, 'B'),
             materi_pokok: latestCtx.materi_pokok ?? '',
             alokasi_waktu_jp: latestCtx.alokasi_waktu_jp ?? 2,
@@ -248,12 +286,20 @@ export function LearningContextProvider({ children }: { children: ReactNode }) {
             academic_year_id: activeYear?.id ?? '',
             semester: safeReqSemester(activeYear?.semester, 'Ganjil'),
             class_id: defaultCls?.id ?? '',
-            subject_id: subjs[0]?.id ?? '',
+            subject_id: resolveSubjectId(storedSubjectId),
             fase: safeReqFase(defaultCls?.fase, 'B'),
             kurikulum: setting.kurikulum_default || DEFAULT_DRAFT.kurikulum,
           }));
         }
+      } else {
+        setDraftContext((prev) => {
+          if (hasSubject(prev.subject_id)) return prev;
+          const fallbackId = resolveSubjectId(storedSubjectId);
+          if (fallbackId === prev.subject_id) return prev;
+          return { ...prev, subject_id: fallbackId };
+        });
       }
+      masterHydratedRef.current = true;
     } catch (err) {
       setMasterError(extractErrorMessage(err, 'Gagal memuat data konteks pembelajaran.'));
     } finally {
@@ -264,6 +310,18 @@ export function LearningContextProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refreshWorkspaceData();
   }, [refreshWorkspaceData]);
+
+  const setActiveSubject = useCallback(
+    (subjectId: string) => {
+      if (user) {
+        writeStoredActiveSubjectId(user.uid, subjectId);
+      }
+      setDraftContext((prev) =>
+        prev.subject_id === subjectId ? prev : { ...prev, subject_id: subjectId }
+      );
+    },
+    [user]
+  );
 
   const selectSavedContext = useCallback(
     (id: string) => {
@@ -407,6 +465,7 @@ export function LearningContextProvider({ children }: { children: ReactNode }) {
         setSelectedReferenceIds,
         draftContext,
         setDraftContext,
+        setActiveSubject,
         depth,
         setDepth,
         modelName,

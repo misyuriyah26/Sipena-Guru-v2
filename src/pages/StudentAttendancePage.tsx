@@ -197,10 +197,12 @@ export function StudentAttendancePage() {
     classes,
     subjects,
     draftContext,
+    setActiveSubject,
   } = useLearningContext();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastAutoLoadedSlotRef = useRef<string>('');
+  const lastSyncedContextSubjectRef = useRef<string>(draftContext.subject_id ?? '');
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('input');
   const [loading, setLoading] = useState(true);
@@ -295,8 +297,21 @@ export function StudentAttendancePage() {
       setClassId(initialClass);
       setRecapClassId(initialClass);
     }
-    if (!subjectId && (draftContext.subject_id || subjects[0]?.id)) {
-      setSubjectId(draftContext.subject_id || subjects[0]?.id || '');
+    if (subjects.length === 0) {
+      if (subjectId) setSubjectId('');
+    } else {
+      const contextSubjValid = Boolean(
+        draftContext.subject_id && subjects.some((s) => s.id === draftContext.subject_id)
+      );
+      const localSubjValid = Boolean(subjectId && subjects.some((s) => s.id === subjectId));
+      const contextChanged = draftContext.subject_id !== lastSyncedContextSubjectRef.current;
+
+      if (contextSubjValid && (!localSubjValid || contextChanged)) {
+        lastSyncedContextSubjectRef.current = draftContext.subject_id ?? '';
+        setSubjectId(draftContext.subject_id ?? '');
+      } else if (!localSubjValid) {
+        setSubjectId(subjects[0].id);
+      }
     }
     if (!academicYearId) {
       const activeYr = years.find((y) => y.is_active) ?? years[0];
@@ -1761,7 +1776,14 @@ Hormat kami,
                   <Select
                     label="Mata Pelajaran"
                     value={subjectId}
-                    onChange={(e) => setSubjectId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      lastSyncedContextSubjectRef.current = nextId;
+                      setSubjectId(nextId);
+                      if (nextId) {
+                        setActiveSubject(nextId);
+                      }
+                    }}
                     options={[
                       { value: '', label: 'Pilih Mata Pelajaran...' },
                       ...subjects.map((s) => ({

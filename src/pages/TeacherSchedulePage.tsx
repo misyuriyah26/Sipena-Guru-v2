@@ -18,6 +18,7 @@ import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../hooks/useAuth';
+import { useLearningContext } from '../hooks/useLearningContext';
 import { useToast } from '../hooks/useToast';
 import { academicYearService } from '../services/academicYearService';
 import { classService } from '../services/classService';
@@ -49,6 +50,12 @@ interface TeacherSchedulePageProps {
 export function TeacherSchedulePage({ onNavigate }: TeacherSchedulePageProps) {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const {
+    loadingMaster,
+    subjects: contextSubjects,
+    draftContext,
+    setActiveSubject,
+  } = useLearningContext();
 
   const [schedules, setSchedules] = useState<TeacherScheduleItem[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
@@ -155,6 +162,12 @@ export function TeacherSchedulePage({ onNavigate }: TeacherSchedulePageProps) {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!loadingMaster) {
+      setSubjects(contextSubjects);
+    }
+  }, [loadingMaster, contextSubjects]);
+
   const madrasah = madrasahList[0] ?? null;
 
   // Build map of TP keys (`${tp.id}-${idx}`) to readable labels
@@ -178,7 +191,7 @@ export function TeacherSchedulePage({ onNavigate }: TeacherSchedulePageProps) {
     setFormData({
       teacher_id: filterTeacherId || teachers[0]?.id || '',
       class_id: filterClassId || classes[0]?.id || '',
-      subject_id: filterSubjectId || subjects[0]?.id || '',
+      subject_id: filterSubjectId || draftContext.subject_id || subjects[0]?.id || '',
       academic_year_id: filterAcademicYearId || activeAy?.id || academicYears[0]?.id || '',
       semester: filterSemester || activeAy?.semester || 'Ganjil',
       hari: filterDay || 'Senin',
@@ -821,7 +834,13 @@ export function TeacherSchedulePage({ onNavigate }: TeacherSchedulePageProps) {
               <select
                 required
                 value={formData.subject_id}
-                onChange={(e) => setFormData({ ...formData, subject_id: e.target.value })}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setFormData({ ...formData, subject_id: nextId });
+                  if (nextId) {
+                    setActiveSubject(nextId);
+                  }
+                }}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:border-emerald-500 focus:outline-none"
               >
                 <option value="">Pilih Mata Pelajaran</option>

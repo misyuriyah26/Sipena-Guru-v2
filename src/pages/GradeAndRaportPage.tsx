@@ -100,9 +100,11 @@ export function GradeAndRaportPage({ onNavigate }: GradeAndRaportPageProps) {
     classes,
     subjects,
     draftContext,
+    setActiveSubject,
   } = useLearningContext();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastSyncedContextSubjectRef = useRef<string>(draftContext.subject_id ?? '');
 
   // Active workspace navigation
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('input-nilai');
@@ -187,8 +189,21 @@ export function GradeAndRaportPage({ onNavigate }: GradeAndRaportPageProps) {
     if (draftContext.semester && !classId) {
       setSemester(draftContext.semester);
     }
-    if (!subjectId && subjects.length > 0) {
-      setSubjectId(draftContext.subject_id || subjects[0].id);
+    if (subjects.length === 0) {
+      if (subjectId) setSubjectId('');
+    } else {
+      const contextSubjValid = Boolean(
+        draftContext.subject_id && subjects.some((s) => s.id === draftContext.subject_id)
+      );
+      const localSubjValid = Boolean(subjectId && subjects.some((s) => s.id === subjectId));
+      const contextChanged = draftContext.subject_id !== lastSyncedContextSubjectRef.current;
+
+      if (contextSubjValid && (!localSubjValid || contextChanged)) {
+        lastSyncedContextSubjectRef.current = draftContext.subject_id ?? '';
+        setSubjectId(draftContext.subject_id ?? '');
+      } else if (!localSubjValid) {
+        setSubjectId(subjects[0].id);
+      }
     }
   }, [classes, years, subjects, draftContext, classId, academicYearId, subjectId]);
 
@@ -1541,7 +1556,11 @@ export function GradeAndRaportPage({ onNavigate }: GradeAndRaportPageProps) {
                       <button
                         key={subj.id}
                         type="button"
-                        onClick={() => setSubjectId(subj.id)}
+                        onClick={() => {
+                          lastSyncedContextSubjectRef.current = subj.id;
+                          setSubjectId(subj.id);
+                          setActiveSubject(subj.id);
+                        }}
                         className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                           isSelected
                             ? 'border-[#0f764a] dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-[#0f764a] dark:text-emerald-400 font-semibold'

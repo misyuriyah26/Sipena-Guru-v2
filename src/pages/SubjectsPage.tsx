@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { BookOpen, Edit3, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
+import { BookOpen, CheckCircle2, Edit3, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -10,6 +10,7 @@ import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
 import { Textarea } from '../components/ui/Textarea';
 import { useAuth } from '../hooks/useAuth';
+import { useLearningContext } from '../hooks/useLearningContext';
 import { useToast } from '../hooks/useToast';
 import { subjectSchema } from '../lib/validators';
 import { subjectService } from '../services/subjectService';
@@ -42,6 +43,7 @@ const GROUP_OPTIONS: Array<{ value: SubjectGroup; label: string }> = [
 export function SubjectsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const { draftContext, setActiveSubject, refreshWorkspaceData } = useLearningContext();
 
   const [items, setItems] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,6 +98,7 @@ export function SubjectsPage() {
         });
       }
       await loadData();
+      await refreshWorkspaceData();
     } catch (err) {
       showToast({
         variant: 'error',
@@ -105,6 +108,16 @@ export function SubjectsPage() {
     } finally {
       setSeeding(false);
     }
+  };
+
+  const handleSelectActiveSubject = (subj: Subject) => {
+    setActiveSubject(subj.id);
+    showToast({
+      variant: 'success',
+      title: `"${subj.nama_mapel}" dipilih sebagai mata pelajaran aktif`,
+      description:
+        'Terhubung ke Konteks Pembelajaran, Perencanaan, Program, Penilaian, Absensi, Jadwal, dan Game.',
+    });
   };
 
   const openCreate = () => {
@@ -155,11 +168,15 @@ export function SubjectsPage() {
         await subjectService.update(user.uid, editing.id, payload);
         showToast({ variant: 'success', title: 'Mata pelajaran diperbarui' });
       } else {
-        await subjectService.create(user.uid, { ...payload, is_default: false });
+        const created = await subjectService.create(user.uid, { ...payload, is_default: false });
+        if (!draftContext.subject_id) {
+          setActiveSubject(created.id);
+        }
         showToast({ variant: 'success', title: 'Mata pelajaran ditambahkan' });
       }
       setModalOpen(false);
       await loadData();
+      await refreshWorkspaceData();
     } catch (err) {
       showToast({
         variant: 'error',
@@ -175,10 +192,15 @@ export function SubjectsPage() {
     if (!user || !deleteTarget) return;
     setDeleting(true);
     try {
+      const wasActive = deleteTarget.id === draftContext.subject_id;
       await subjectService.remove(user.uid, deleteTarget.id);
+      if (wasActive) {
+        setActiveSubject('');
+      }
       showToast({ variant: 'success', title: 'Mata pelajaran dihapus' });
       setDeleteTarget(null);
       await loadData();
+      await refreshWorkspaceData();
     } catch (err) {
       showToast({
         variant: 'error',
@@ -189,6 +211,8 @@ export function SubjectsPage() {
       setDeleting(false);
     }
   };
+
+  const activeSubject = items.find((s) => s.id === draftContext.subject_id) ?? null;
 
   const filtered = items.filter((item) => {
     if (groupFilter && item.kelompok !== groupFilter) return false;
@@ -226,6 +250,44 @@ export function SubjectsPage() {
           </Button>
         </div>
       </div>
+
+      {/* Active Synced Subject Banner */}
+      {items.length > 0 && (
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="flex items-start sm:items-center gap-2.5 text-sm">
+            <CheckCircle2 className="h-4 w-4 text-[#0f764a] dark:text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
+            <div>
+              <span className="text-slate-600 dark:text-slate-300">Mata Pelajaran Aktif Tersinkron: </span>
+              <strong className="text-slate-900 dark:text-slate-100">
+                {activeSubject ? activeSubject.nama_mapel : 'Belum dipilih'}
+              </strong>
+              {activeSubject?.kkm !== null && activeSubject?.kkm !== undefined && (
+                <span className="ml-2 text-xs text-slate-600 dark:text-slate-400">
+                  (KKM/KKTP {activeSubject.kkm})
+                </span>
+              )}
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Klik tombol <strong>Pilih</strong> pada tabel di bawah untuk menyinkronkan mapel ke seluruh menu aplikasi.
+              </p>
+            </div>
+          </div>
+          <div className="w-full sm:w-64 shrink-0">
+            <Select
+              aria-label="Pilih Mata Pelajaran Aktif"
+              value={draftContext.subject_id ?? ''}
+              placeholder="Pilih mapel aktif..."
+              onChange={(e) => {
+                const chosen = items.find((s) => s.id === e.target.value);
+                if (chosen) handleSelectActiveSubject(chosen);
+              }}
+              options={items.map((s) => ({
+                value: s.id,
+                label: `${s.nama_mapel}${s.kkm !== null && s.kkm !== undefined ? ` (KKM ${s.kkm})` : ''}`,
+              }))}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Filter & Search Bar */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-col sm:flex-row gap-3">
@@ -294,44 +356,73 @@ export function SubjectsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filtered.map((subj) => (
-                <tr key={subj.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/60">
-                  <td className="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">
-                    {subj.kode_mapel || '—'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="font-semibold text-slate-900 dark:text-slate-100">{subj.nama_mapel}</div>
-                    {subj.deskripsi && (
-                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1">{subj.deskripsi}</p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{subj.kelompok}</td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                    {subj.kkm ?? '—'}
-                  </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => openEdit(subj)}
-                        icon={<Edit3 className="h-3.5 w-3.5" />}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setDeleteTarget(subj)}
-                        className="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-700 dark:hover:text-red-300"
-                        icon={<Trash2 className="h-3.5 w-3.5" />}
-                      >
-                        Hapus
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {filtered.map((subj) => {
+                const isActive = subj.id === draftContext.subject_id;
+                return (
+                  <tr
+                    key={subj.id}
+                    className={
+                      isActive
+                        ? 'bg-emerald-50/55 dark:bg-emerald-950/25 hover:bg-emerald-50/80 dark:hover:bg-emerald-950/35'
+                        : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/60'
+                    }
+                  >
+                    <td className="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">
+                      {subj.kode_mapel || '—'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          {subj.nama_mapel}
+                        </span>
+                        {isActive && (
+                          <span className="inline-flex items-center gap-1 rounded bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 text-[11px] font-semibold text-[#0f764a] dark:text-emerald-300">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Mapel Aktif
+                          </span>
+                        )}
+                      </div>
+                      {subj.deskripsi && (
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1">{subj.deskripsi}</p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{subj.kelompok}</td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                      {subj.kkm ?? '—'}
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant={isActive ? 'secondary' : 'outline'}
+                          onClick={() => handleSelectActiveSubject(subj)}
+                          disabled={isActive}
+                          icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                        >
+                          {isActive ? 'Dipilih' : 'Pilih'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEdit(subj)}
+                          icon={<Edit3 className="h-3.5 w-3.5" />}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setDeleteTarget(subj)}
+                          className="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-700 dark:hover:text-red-300"
+                          icon={<Trash2 className="h-3.5 w-3.5" />}
+                        >
+                          Hapus
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
